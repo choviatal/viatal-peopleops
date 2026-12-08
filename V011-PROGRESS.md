@@ -19,3 +19,4 @@ Rulings
 - Ruling: the report on the admin page is checked against the tester's by data and words; chart drawing sizes follow the page width. Cost if wrong: none.
 - Ruling: the admin browser cannot play: play APIs refuse any request carrying a valid admin cookie. Cost if wrong: Cho plays from another browser or his phone.
 - Ruling: consent "How long" says "until VIATAL deletes it" (not "the admin"), to keep the admin page unnamed on the tester page.
+- Ruling: SESSION_SECRET is optional. The Vercel connector may not create env vars (403), so without it the key is made from ADMIN_PASSCODE and ADMIN_TOTP_SECRET, as on the desk. Cost: changing either signs everyone out; runs are kept.
