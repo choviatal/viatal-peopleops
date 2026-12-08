@@ -1,0 +1,7 @@
+ev("PO_UI.ACT.tutSkip()"); pg.click('[data-act=objPick][data-id=revenue]')
+tab('calendar')
+ev("(() => { const S = PO_UI.state; for (let i = 0; i < 20; i++) if (S.cal[i] && !PO.fixedAt(S, i)) PO.rawClear(S, i); for (let k = 0; k < 4; k++) PO.addBlock(S, { t: 'own', task: 'clients' }); for (let k = 0; k < 2; k++) PO.addBlock(S, { t: 'own', task: 'strategy' }); PO.addBlock(S, { t: 'own', task: 'strategy' }); PO.addBlock(S, { t: 'own', task: 'bank' }); PO.addBlock(S, { t: 'own', task: 'bank' }); PO_UI.render(); })()")
+print([pg.locator('.own-row.v5').nth(i).inner_text().replace('\n', ' | ') for i in range(4)])
+el = pg.locator('.own-row.v5').first; el.scroll_into_view_if_needed(); shot('r1-own-rows')
+print(pg.locator('.own-row.v5 .oplus i').nth(2).get_attribute('data-tip'))
+print(pg.locator('.own-row.v5 .oplus i').nth(3).get_attribute('data-tip'))

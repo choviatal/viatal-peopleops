@@ -1,0 +1,7 @@
+ev("PO_UI.ACT.tutSkip()"); pg.click('[data-act=objPick][data-id=revenue]')
+ev("PO_UI.ACT.addPosAsk()"); pg.select_option('.dlg select[data-f=term]', '6'); shot('t1-add-position-contract')
+pg.click('.dlg [data-act=addPosDo]'); tab('recruit')
+k = ev("(() => { const S = PO_UI.state, id = S.order.filter(x => S.pos[x].term)[0]; const g = PO.openings(S).filter(o => o.seats.indexOf(id) >= 0)[0]; PO_UI.UI.recTab = g.key; PO_UI.render(); return g.key; })()")
+print('term seg', count('.rec-term button'), pg.locator('.rec-term button[aria-pressed=true]').inner_text()); shot('t2-recruit-contract')
+ev("(() => { const S = PO_UI.state, id = S.order.filter(x => S.pos[x].term)[0], c = S.cands.filter(x => x.forPos === id)[0]; c.interviewed = true; const r = PO.hire(S, c.id, id), p = S.people[r.pid]; PO.deptMembers(S, 'hr').forEach(h => h.skills.pln = { l: 4, xp: 0 }); S.week = p.contract.end - 4; PO.contractWeek(S); const q = PO.people(S).filter(x => x.id !== 'ceo')[3]; q.contract = { term: 6, start: S.week - 26, end: S.week }; PO.contractWeek(S); PO_UI.UI.bell = true; PO_UI.render(); })()")
+print('contract cards', count('.bellp .bl-card.contract')); shot('t3-bell-contracts')

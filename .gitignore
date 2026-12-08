@@ -1,0 +1,13 @@
+node_modules/
+public/
+bundles/
+dist/
+pub/
+shots/
+backup/
+/src-v*/
+.env
+.env.*
+!.env.example
+.vercel/
+*.log

@@ -1,0 +1,15 @@
+ev("PO_UI.ACT.tutSkip()"); pg.click('[data-act=objPick][data-id=revenue]')
+tab('calendar')
+sc = lambda: ev("JSON.stringify({ wrap: document.querySelector('.cal-wrap').scrollTop, main: document.querySelector('.cal-main').scrollTop, gridL: document.querySelector('.cal-main .cal-grid').scrollLeft, slot: (() => { const b = document.querySelector('.cal-main [data-act=slot][data-i=\"14\"]').getBoundingClientRect(); return [Math.round(b.x), Math.round(b.y)]; })() })")
+ev("(() => { const g = document.querySelector('.cal-main .cal-grid'); g.scrollLeft = 260; const w = document.querySelector('.cal-wrap'), m = document.querySelector('.cal-main'); w.scrollTop = 150; m.scrollTop = 60; })()")
+pg.wait_for_timeout(100); print('before', sc()); shot('j0-cal-thu')
+pg.click('.cal-main [data-act=slot][data-i="14"]'); pg.wait_for_timeout(150); shot('j1-cal-pick'); print('dialog open', sc())
+print(ev("JSON.stringify(Array.from(document.querySelectorAll('[data-act=pickAct]')).map(e => e.dataset.k))"))
+pg.click('[data-act=pickAct][data-k=relax]'); pg.wait_for_timeout(150); shot('j2-cal-after-pick')
+print('dlg', ev("PO_UI.UI.dlg && PO_UI.UI.dlg.type"), 'cal14', ev("JSON.stringify(PO_UI.state.cal[14])"))
+if ev("!!PO_UI.UI.dlg"):
+    btn = pg.locator('.dlg-f .btn.primary')
+    if btn.count(): btn.first.click(); pg.wait_for_timeout(150)
+print('booked', ev("JSON.stringify(PO_UI.state.cal[14])"), sc()); shot('j3-cal-booked')
+# a 1:1 through the same spot: who, then confirm
+pg.click('.cal-main [data-act=slot][data-i="15"]'); pg.wait_for_timeout(120); pg.click('[data-act=pickAct][data-k=one]'); pg.wait_for_timeout(120); shot('j4-one-who')

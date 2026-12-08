@@ -1,0 +1,22 @@
+{
+  "name": "viatal-peopleops",
+  "version": "0.11.0",
+  "private": true,
+  "description": "People Ops playtest: the game, tester sign-in, saved runs and the admin page",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "build": "node scripts/vercel-build.js",
+    "migrate": "node scripts/migrate.js",
+    "dev": "node scripts/dev-server.js",
+    "test:rules": "node test/actions.js",
+    "test:api": "node test/api.js"
+  },
+  "dependencies": {
+    "jose": "^5.9.6",
+    "pg": "^8.13.1",
+    "terser": "^5.51.4",
+    "zod": "^3.23.8"
+  }
+}

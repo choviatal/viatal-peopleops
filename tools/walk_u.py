@@ -1,0 +1,7 @@
+ev("PO_UI.ACT.tutSkip()"); pg.click('[data-act=objPick][data-id=revenue]')
+tab('dashboard'); shot('u1-dashboard-week1')
+ev("(() => { const S = PO_UI.state; let g = 0; while (!S.over && S.week < 4 && g++ < 60) { const r = PO.runDay(S); if (r.pending) PO.respondEvent(S, r.pending, 'attend'); } PO_UI.UI.run = null; PO_UI.UI.dlg = null; PO_UI.render(); })()")
+tab('dashboard'); shot('u2-dashboard-week4')
+print([pg.locator('.stat').nth(i).inner_text().replace('\n', ' | ') for i in range(pg.locator('.stat').count())][:14])
+tab('results'); ev("document.querySelector('.page').scrollTop = 0"); shot('u3-results')
+print(ev("PO_UI.state.feed.filter(f => f.meet).slice(-4).map(f => f.x)"))
