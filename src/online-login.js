@@ -33,11 +33,11 @@
   }
   function draw() {
     if (L.taken) {
-      root.innerHTML = '<div class="gate10"><div class="g10-card taken10">' + brand() + '<h2>This code is already in use</h2><div class="lg-msg bad">The name you typed does not match the name this code was started with. A code holds one person.</div>' +
+      root.innerHTML = '<div class="gate10 lg-page"><div class="g10-card taken10">' + brand() + '<h2>This code is already in use</h2><div class="lg-msg bad">The name you typed does not match the name this code was started with. A code holds one person.</div>' +
         '<button class="btn g10-go" id="lg-back" type="button">Use another code</button><p class="small muted">Not you? Ask the person who invited you for your own code.</p></div></div>';
       return;
     }
-    root.innerHTML = '<div class="gate10"><form class="g10-card lg10" id="lg-form" autocomplete="off" novalidate>' + brand() +
+    root.innerHTML = '<div class="gate10 lg-page"><form class="g10-card lg10" id="lg-form" autocomplete="off" novalidate>' + brand() +
       (L.msg ? '<div class="lg-msg ' + L.msgKind + '" role="status">' + esc(L.msg) + '</div>' : '') +
       '<label class="g10-f"><span>Enter your code</span><input id="lg-code" class="lg-code6" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" placeholder="6 digits" value="' + esc(L.code) + '"><small>6-digit code from your invite</small></label>' +
       '<label class="g10-f"><span>Your name</span><input id="lg-name" type="text" maxlength="60" autocomplete="name" value="' + esc(L.name) + '"><small>' + (L.info && L.info.claimed ? 'Type the name you started with.' : 'Your name stays with this code.') + '</small></label>' +
