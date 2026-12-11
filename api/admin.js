@@ -60,6 +60,8 @@ const routes = {
   async logout(req, res) { write(req); H.json(res, 200, { ok: true }, [H.cookie(A.ADMIN_COOKIE, '', 0)]); },
   async me(req, res) { await requireAdmin(req); H.json(res, 200, { ok: true }); },
   async app(req, res) { await requireAdmin(req); H.text(res, 200, stamped('admin.js', 'admin', 'admin'), 'application/javascript; charset=utf-8'); },
+  /* pitch mode: the game with a ready-made company, for showing a prospect. Admin only; it reads and writes nothing in the database. */
+  async pitch(req, res) { await requireAdmin(req); H.text(res, 200, stamped('pitch.js', 'pitch', 'pitch mode'), 'application/javascript; charset=utf-8'); },
 
   async testers(req, res) {
     await requireAdmin(req);

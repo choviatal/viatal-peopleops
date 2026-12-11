@@ -13,7 +13,7 @@
       "maxDuration": 15
     },
     "api/admin.js": {
-      "includeFiles": "{bundles/admin.js,db/migrations/*.sql}",
+      "includeFiles": "{bundles/admin.js,bundles/pitch.js,db/migrations/*.sql}",
       "maxDuration": 15
     }
   },
@@ -29,6 +29,10 @@
     {
       "source": "/admin",
       "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/pitch",
+      "destination": "/admin/pitch/index.html"
     }
   ],
   "headers": [

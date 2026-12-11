@@ -8,8 +8,11 @@ var SRC = process.env.PO_SRC ? path.resolve(process.env.PO_SRC) : path.join(__di
 function rd(f) { if (process.env.PO_SRC && !fs.existsSync(path.join(SRC, f))) return ''; return fs.readFileSync(path.join(SRC, f), 'utf8'); }   /* an older backup may lack a newer file */
 var CORE = ['icons.js', 'data.js', 'engine-core.js', 'engine-week.js', 'engine-hub.js', 'engine-insight.js', 'engine-more.js', 'engine-v5.js', 'engine-v6.js', 'engine-v7.js', 'engine-v8.js', 'engine-v9.js', 'engine-v10.js', 'ui-core.js', 'ui-cal.js', 'ui-views.js', 'ui-hub.js', 'ui-more.js', 'ui-v5.js', 'ui-v6.js', 'ui-v7.js', 'ui-v8.js', 'ui-v9.js', 'ui-v10.js'];
 var OFFLINE = CORE.concat(['ui-gate10.js', 'ui-v10b.js']);
-var ONLINE_GAME = CORE.concat(['ui-v10b.js', 'online-common.js', 'online-play.js']);
-var ONLINE_ADMIN = CORE.concat(['ui-v10b.js', 'online-common.js', 'online-admin.js']);
+/* v0.12 (Build 8): the living office, the window shell, the new dashboard and the calendar palette. Online lists only: the offline file never gets them. */
+var V12 = ['report12.js', 'office-scene.js', 'ui-shell12.js', 'ui-dash12.js', 'ui-cal12.js'];
+var ONLINE_GAME = CORE.concat(['ui-v10b.js', 'online-common.js']).concat(V12).concat(['online-play.js']);
+var ONLINE_ADMIN = CORE.concat(['ui-v10b.js', 'online-common.js', 'report12.js', 'online-admin.js']);
+var ONLINE_PITCH = CORE.concat(['ui-v10b.js', 'online-common.js']).concat(V12).concat(['online-pitch.js']);
 function cat(list) { var js = list.map(function (f) { return '/* ===== ' + f + ' ===== */\n' + rd(f); }).join('\n'); if (/<\/script/i.test(js)) throw new Error('script close tag inside JS'); return js; }
 var FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com">\n<link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">\n';
 function page(title, css, body) {
@@ -30,17 +33,27 @@ if (process.argv[2] !== 'online') {
     fs.rmSync(pub, { recursive: true, force: true }); fs.rmSync(bun, { recursive: true, force: true });
     fs.mkdirSync(path.join(pub, 'admin'), { recursive: true }); fs.mkdirSync(bun, { recursive: true });
     /* the pages get the stylesheet without comments; the tester page also without the admin page's one class name */
-    var css = (rd('style.css') + '\n' + rd('online.css')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n\s*\n/g, '\n');
+    var css = (rd('style.css') + '\n' + rd('online.css') + '\n' + rd('office.css')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n\s*\n/g, '\n');
     var cssTester = css.replace(/\.g-admin, /g, '');
     /* the sign-in pages carry no game code: it arrives from /api/play/game after sign-in */
     fs.writeFileSync(path.join(pub, 'index.html'), page('People Ops playtest', cssTester, '<div id="root"></div>\n<script src="/login.js"></script>'));
     fs.writeFileSync(path.join(pub, 'login.js'), await min(rd('online-login.js')));
     fs.writeFileSync(path.join(pub, 'admin', 'index.html'), page('Sign in', css, '<div id="root"></div>\n<script src="/admin/signin.js"></script>'));
     fs.writeFileSync(path.join(pub, 'admin', 'signin.js'), await min(rd('online-signin.js')));
-    var g = await min(cat(ONLINE_GAME)), a = await min(cat(ONLINE_ADMIN));
+    /* the pitch page: a loader only; the pitch code comes from /api/admin/pitch, to a signed-in admin */
+    fs.mkdirSync(path.join(pub, 'admin', 'pitch'), { recursive: true });
+    fs.writeFileSync(path.join(pub, 'admin', 'pitch', 'index.html'), page('People Ops', css, '<div id="root"></div>\n<script src="/admin/pitch/load.js"></script>'));
+    fs.writeFileSync(path.join(pub, 'admin', 'pitch', 'load.js'), await min(rd('online-pitchload.js')));
+    /* three.js (pinned in package.json, MIT), bundled once and put in front of the game code: never from a CDN */
+    var three = require('esbuild').buildSync({ entryPoints: [path.join(SRC, 'office-three.entry.js')], bundle: true, minify: true, format: 'iife', write: false, legalComments: 'inline', target: 'es2019' }).outputFiles[0].text;
+    /* the pitch run is played by the test suite's own bot players: the same file, wrapped for the browser */
+    var bots = '(function () { var module = { exports: {} }; function require(p) { return /data\\.js$/.test(p) ? window.PO_DATA : window.PO; }\n' + fs.readFileSync(path.join(__dirname, 'test', 'bots.js'), 'utf8') + '\nwindow.PO_BOTS = module.exports; })();\n';
+    var g = three + '\n' + await min(cat(ONLINE_GAME)), a = await min(cat(ONLINE_ADMIN));
+    var pi = three + '\n' + await min(cat(ONLINE_PITCH.slice(0, -1)) + '\n' + bots + '/* ===== online-pitch.js ===== */\n' + rd('online-pitch.js'));
     if (g.indexOf('__PO_LIC__') < 0) throw new Error('the licence mark is missing from the game code');
     fs.writeFileSync(path.join(bun, 'game.js'), g);
     fs.writeFileSync(path.join(bun, 'admin.js'), a);
-    console.log('built public/ and bundles/: game ' + (g.length / 1024).toFixed(0) + ' KB, admin ' + (a.length / 1024).toFixed(0) + ' KB');
+    fs.writeFileSync(path.join(bun, 'pitch.js'), pi);
+    console.log('built public/ and bundles/: game ' + (g.length / 1024).toFixed(0) + ' KB, admin ' + (a.length / 1024).toFixed(0) + ' KB, pitch ' + (pi.length / 1024).toFixed(0) + ' KB (three.js ' + (three.length / 1024).toFixed(0) + ' KB of each)');
   })().catch(function (e) { console.error(e); process.exit(1); });
 }

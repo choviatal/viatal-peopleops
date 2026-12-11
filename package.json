@@ -1,6 +1,6 @@
 {
   "name": "viatal-peopleops",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "private": true,
   "description": "People Ops playtest: the game, tester sign-in, saved runs and the admin page",
   "engines": {
@@ -14,9 +14,11 @@
     "test:api": "node test/api.js"
   },
   "dependencies": {
+    "esbuild": "0.28.2",
     "jose": "^5.9.6",
     "pg": "^8.13.1",
     "terser": "^5.51.4",
+    "three": "0.187.0",
     "zod": "^3.23.8"
   }
 }
