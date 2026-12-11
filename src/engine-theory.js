@@ -38,7 +38,7 @@
       handedDown: -4, explainedNo: 0,
       flightLow: 40, flightPer: .01,                  /* each meter under 40 adds 1% a week to the chance of leaving, while it is low */
       explain: 5, short: 1, message: -4, messageAff: -2, stressed: -2, grapevine: -4,
-      promiseKept: 2, promiseBroken: -6
+      promiseKept: 2, promiseBroken: -6, stingFlight: .012, stingDecay: .15, stingBroken: 1, stingMessage: .6, stingMessageAff: .25, stingGrapevine: .6, stingResign: .5, stingMax: 1.6, explainRelief: .0015
     },
     T3: { noise: 14, fitE: .05, fitV: .1, misfitFlight: .002, hint: { one: .45, coffee: .3, coach: .25, walk: .1, meet: .25 } },
     T4: {
@@ -112,7 +112,12 @@
     staff(S).forEach(function (p) {
       if (p.jDist == null) E.init13(S, p, true);
       var b = blend(p), d = (p.trustCeo == null ? b : p.trustCeo) - b;
-      if (Math.abs(d) > 1e-9) p.jInter = clamp(p.jInter + d / W.T2.wInter, 0, 100);
+      if (Math.abs(d) > 1e-9) {
+        /* fair treatment takes it first; once that meter is full (or empty) the rest spills into the other two, so the blend moves by exactly what the older rule added */
+        [['jInter', W.T2.wInter], ['jProc', W.T2.wProc], ['jDist', W.T2.wDist]].forEach(function (m) {
+          if (Math.abs(d) < 1e-9) return; var v0 = p[m[0]], v1 = clamp(v0 + d / m[1], 0, 100); p[m[0]] = v1; d -= (v1 - v0) * m[1];
+        });
+      }
       p.trustCeo = blend(p);
     });
   };
@@ -211,7 +216,8 @@
       var q = E.posOf(S, p); if (q && q.isMgr) E.reward13(S, p, 'pow', .1);
       /* T2 and T3: a low meter or a seat that does not suit the driver adds to the chance of leaving, while it lasts */
       var low = (p.jDist < t2.flightLow ? 1 : 0) + (p.jProc < t2.flightLow ? 1 : 0) + (p.jInter < t2.flightLow ? 1 : 0);
-      var add = low * t2.flightPer + (E.fits13(S, p) ? 0 : W.T3.misfitFlight);
+      p.sting13 = (p.sting13 || 0) * (1 - t2.stingDecay);   /* T1, T2: a broken promise or bad news by message is remembered for a while */
+      var add = low * t2.flightPer + (E.fits13(S, p) ? 0 : W.T3.misfitFlight) + t2.stingFlight * (p.sting13 || 0);
       p.flight = Math.max(0, (p.flight || 0) - (p.fl13 || 0)) + add; p.fl13 = add;
     });
     E.peers13(S); E.hyg13(S);

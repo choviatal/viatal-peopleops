@@ -21,8 +21,8 @@ if (require.main === module) {
   for (var k = 1; k <= n; k++) {
     var G = E.newGame(k * 7919 + 13); E.setLength(G, 52); E.setObjective(G, 'revenue'); var gg = 0;
     while (!G.over && gg++ < 80) { if (eff[G.week]) { var ps = Object.keys(G.people).map(function (id) { return G.people[id]; }).filter(function (p) { return p.id !== 'ceo' && E.working(p); }); eff[G.week].push(ps.reduce(function (a, p) { return a + E.effortMult(G, p); }, 0) / ps.length); } week(G, B.sensible); }
-    left += (G.feed || []).filter(function (f) { return f.t === 'move' && f.mv && (f.mv.k === 'resign' || f.mv.k === 'quit' || f.mv.k === 'left'); }).length; cash += G.cash; out += E.objective(G).pct;
+    left += Object.keys(G.people).filter(function (id) { return G.people[id].quit8; }).length; cash += G.cash; out += E.objective(G).pct;
   }
   function avg(a) { return a.length ? (a.reduce(function (x, y) { return x + y; }, 0) / a.length).toFixed(4) : '-'; }
-  console.log('sensible bot, 20 seeds, 1-year Revenue game: average effort week 1', avg(eff[1]), 'week 6', avg(eff[6]), 'week 12', avg(eff[12]), '| cash at end', Math.round(cash / n), '| objective progress', (out / n * 100).toFixed(1) + '%', '| leavers logged', (left / n).toFixed(1));
+  console.log('sensible bot, 20 seeds, 1-year Revenue game: average effort week 1', avg(eff[1]), 'week 6', avg(eff[6]), 'week 12', avg(eff[12]), '| cash at end', Math.round(cash / n), '| objective progress', (out / n * 100).toFixed(1) + '%', '| resignations', (left / n).toFixed(1));
 }

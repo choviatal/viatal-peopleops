@@ -30,6 +30,7 @@
   E.DEC9.dayoffAns13 = ['fair', 'Answered a request for a day off'];
   E.DEC9.giveDayOff13 = ['fair', 'Gave a day off'];
   E.DEC9.promiseNo13 = ['fair', 'Said no, and why'];
+  E.DEC9.promiseDone13 = ['fair', 'Kept a promise'];
 
   /* ---------- T1: a target and a promise, both set in a 1:1 ---------- */
   E.TARGET13 = { steady: 'Steady', stretch: 'Stretch', hard: 'Hard' };
@@ -60,7 +61,7 @@
     var pr = (p.promises || []).filter(function (x) { return x.state === 'open' && x.what === what; })[0]; if (!pr) return false;
     var Tt = T(S); pr.state = kept ? 'kept' : 'broken'; pr.doneWeek = S.week; if (how) pr.how = how;
     if (kept) { Tt.pk++; E.meter13(S, p, 'jInter', W.T2.promiseKept); log(S, 'good', how === 'no' ? 'You told ' + p.name + ' the answer on ' + E.PROMISE13[what] + ' is no, and why. The promise is kept.' : 'Promise kept: ' + p.name + ' got ' + E.PROMISE13[what] + '.', { ic: 'promise13', pid: p.id }); }
-    else { Tt.pb++; E.meter13(S, p, 'jInter', W.T2.promiseBroken); bump(p, 'morale', -5); log(S, 'bad', 'Promise broken: ' + p.name + ' was promised ' + E.PROMISE13[what] + ' by week ' + pr.dueWeek + '.', { ic: 'promise13', pid: p.id }); }
+    else { Tt.pb++; E.meter13(S, p, 'jInter', W.T2.promiseBroken); bump(p, 'morale', -5); p.sting13 = Math.min(W.T2.stingMax, (p.sting13 || 0) + W.T2.stingBroken); log(S, 'bad', 'Promise broken: ' + p.name + ' was promised ' + E.PROMISE13[what] + ' by week ' + pr.dueWeek + '.', { ic: 'promise13', pid: p.id }); }
     ev(S, { k: kept ? 'kept' : 'broken', pid: p.id, what: what, how: how || null });
     E.eff13(S, p); return true;
   }
@@ -70,6 +71,14 @@
     var p = S.people[pid]; if (!p || (what !== 'raise' && what !== 'promo') || !E.openPromises13(S, pid).some(function (x) { return x.what === what; })) return { err: 'Not available' };
     var n0 = S.nJ || 0; settle(S, p, what, true, 'no'); bump(p, 'morale', -3);
     E.jot(S, 'People', 'Told ' + p.name + ' the answer on ' + E.PROMISE13[what] + ' is no, and why'); tag(S, n0, { k: 'no', pid: pid, what: what });
+    return { ok: true };
+  };
+  /* training promised and arranged: a short course booked for next week. It counts as kept. */
+  E.promiseDone13 = function (S, pid, what) {
+    var p = S.people[pid]; if (!p || what !== 'train' || !E.openPromises13(S, pid).some(function (x) { return x.what === 'train'; })) return { err: 'Not available' };
+    var cost = 15000; if (S.cash < cost) return { err: 'Not enough cash' };
+    var n0 = S.nJ || 0; spend(S, cost); E.motivate13(S, p, W.T4.learn); E.reward13(S, p, 'ach', .3); settle(S, p, 'train', true);
+    E.jot(S, 'People', 'Booked the course promised to ' + p.name + ' (' + money(cost) + ')'); tag(S, n0, { k: 'trainDone', pid: pid });
     return { ok: true };
   };
   function dayOff(S, p) { p.off13 = S.week + 1; bump(p, 'stress', -10); bump(p, 'morale', 3); p.fix13.load = Math.min(60, (p.fix13.load || 0) + 15); }
@@ -191,6 +200,25 @@
   E.slotName13 = function (i) { return D.DAYS[Math.floor(i / 4)] + ' ' + ['09:00', '11:00', '13:30', '15:30'][i % 4]; };
   /* a block the game books for the player: this week if a slot is free, otherwise first thing next week */
   function place(S, b) { var at = E.addBlock(S, b); if (at < 0) T(S).pend = (T(S).pend || []).concat([b]); return at; }
+  /* a meeting the player chose and that is no longer on the calendar (the week was cleared, or there was no room): the game books the first free slot again */
+  E.ensure13 = function (S) {
+    var Tt = S.th13; if (!Tt) return;
+    function on(f) { for (var i = E.minIndex(S); i < 20; i++) if (S.cal[i] && f(S.cal[i])) return true; return false; }
+    if (Tt.news.some(function (n) { return n.state === 'explain'; }) && !on(function (b) { return b.t === 'townhall'; })) E.addBlock(S, { t: 'townhall' });
+    Tt.news.forEach(function (n) { if (n.state === 'short' && !on(function (b) { return b.t === 'announce13' && b.news === n.id; })) E.addBlock(S, { t: 'announce13', news: n.id }); });
+    Tt.polQ.forEach(function (q) { if (!q.done && !on(function (b) { return b.t === 'consult13' && b.q === q.id; })) E.addBlock(S, { t: 'consult13', q: q.id }); });
+    Tt.pend = [];
+  };
+  var runDay0 = E.runDay;
+  E.runDay = function (S) { if (S && S.th13 && !S.over) E.ensure13(S); return runDay0.apply(this, arguments); };
+  /* a resignation is recorded the week it is handed in, whatever a retention talk does afterwards */
+  var endWeek13 = E.endWeek;
+  E.endWeek = function (S) {
+    var was = {}, wk = S.week; if (S.th13) E.people(S).forEach(function (p) { was[p.id] = p.status; });
+    var r = endWeek13.apply(this, arguments);
+    if (S.th13) E.people(S).forEach(function (p) { if (was[p.id] === 'active' && p.status === 'notice' && !p.letgo13) S.th13.ev.push({ k: 'resign', pid: p.id, w: wk, d: 4 }); });
+    return r;
+  };
   var planWeek0 = E.planWeek;
   E.planWeek = function (S) {
     var r = planWeek0.apply(this, arguments), Tt = S.th13;
@@ -202,11 +230,11 @@
      Explain the why and take questions: jInter +5 for all, at a town hall (2 slots). Short announcement: +1, 1 block. Message only: -4, more for people driven by belonging.
      The outcome scales with the player's communication skill; a player under heavy stress explains less well. */
   E.NEWS13 = { explain: 'Explain the why and take questions', short: 'Short announcement, details later', message: 'Message only, no meeting' };
-  E.news13 = function (S, bad, x, key) {
-    var Tt = T(S); if (key && Tt.news.some(function (n) { return n.key === key; })) return null;
+  E.news13 = function (S, bad, x, key, soft) {
+    var Tt = T(S); if (key && Tt.news.some(function (n) { return n.key === key || (n.keys || []).indexOf(key) >= 0; })) return null;
     var open = Tt.news.filter(function (n) { return n.state === 'open' && !!n.bad === !!bad; })[0];
-    if (open) { open.more = (open.more || []).concat([x]); if (key) open.keys = (open.keys || []).concat([key]); return open; }
-    var n = { id: ++Tt.nid, bad: bad ? 1 : 0, x: x, key: key || null, w: S.week, d: Math.min(S.day || 0, 4), state: 'open' }; Tt.news.push(n);
+    if (open) { open.more = (open.more || []).concat([x]); if (key) open.keys = (open.keys || []).concat([key]); if (!soft) open.soft = 0; return open; }
+    var n = { id: ++Tt.nid, bad: bad ? 1 : 0, x: x, key: key || null, w: S.week, d: Math.min(S.day || 0, 4), state: 'open', soft: soft ? 1 : 0 }; Tt.news.push(n);
     E.pushBacklog(S, { kind: 'news13', news: n.id, due: 999, due13: S.week + 1 });
     log(S, bad ? 'bad' : 'info', (bad ? 'Bad news to tell the team: ' : 'News to tell the team: ') + x, { ic: 'mega' });
     return n;
@@ -217,8 +245,11 @@
     var f = comF(S), c = E.me(S), t2 = W.T2;
     if (how === 'explain') E.meterAll13(S, 'jInter', t2.explain * f + (c.stress > 70 ? t2.stressed : 0));
     else if (how === 'short') E.meterAll13(S, 'jInter', t2.short * f);
-    else staff(S).forEach(function (p) { if (working(p)) E.meter13(S, p, 'jInter', (how === 'grapevine' ? t2.grapevine : t2.message) + (p.motive === 'aff' ? t2.messageAff : 0)); });
-    if (how === 'explain') staff(S).forEach(function (p) { E.reward13(S, p, 'aff', .15); });
+    else staff(S).forEach(function (p) { if (!working(p)) return;
+      E.meter13(S, p, 'jInter', (how === 'grapevine' ? t2.grapevine : t2.message) + (p.motive === 'aff' ? t2.messageAff : 0));
+      if (n.bad) p.sting13 = Math.min(t2.stingMax, (p.sting13 || 0) + ((how === 'grapevine' ? t2.stingGrapevine : t2.stingMessage) + (p.motive === 'aff' ? t2.stingMessageAff : 0)) * (n.soft ? t2.stingResign : 1));
+    });
+    if (how === 'explain') staff(S).forEach(function (p) { E.reward13(S, p, 'aff', .15); if (n.bad && working(p)) { p.sting13 = Math.max(0, (p.sting13 || 0) - .5); p.flight = Math.max(p.fl13 || 0, (p.flight || 0) - t2.explainRelief); } });
     n.state = 'done'; n.told = how; n.toldW = S.week;
     ev(S, { k: 'news', bad: n.bad, how: how });
   }
@@ -284,6 +315,7 @@
     var x = item(S, id), F = E.FIX13[fix]; if (!x || x.kind !== 'complain13' || !F) return { err: 'Not available' };
     var p = S.people[x.pid]; if (!p || !working(p)) { drop(S, x); return { err: 'No longer here' }; }
     if (S.cash < F.cost) return { err: 'Not enough cash' };
+    if ((x.tried || {})[fix]) return { err: 'You already tried that' };
     var n0 = S.nJ || 0, growth = x.c === 'grow', match = growth ? F.kind === 'growth' : fix === x.c, t4 = W.T4;
     spend(S, F.cost);
     if (fix === 'pay') E.raise(S, p.id, .05, true);
@@ -292,9 +324,9 @@
     if (fix === 'train') { E.motivate13(S, p, t4.learn); E.reward13(S, p, 'ach', .3); settle(S, p, 'train', true); }
     if (fix === 'lead') { E.motivate13(S, p, t4.lead); E.reward13(S, p, 'pow', .4); }
     if (fix === 'listen') E.meter13(S, p, 'jInter', 1);
-    x.tries++;
+    x.tries++; x.tried = x.tried || {}; x.tried[fix] = 1;
     if (match) { drop(S, x); bump(p, 'morale', 4); E.meter13(S, p, 'jInter', 2); log(S, 'good', 'You answer ' + p.name + ': ' + F.en.toLowerCase() + '. That was what it was about.', { ic: 'complain13', pid: p.id }); }
-    else { bump(p, 'morale', -1); x.due13 = Math.max(x.due13, S.week + 1); log(S, 'info', 'You answer ' + p.name + ': ' + F.en.toLowerCase() + '. They thank you, but it is still on their mind.', { ic: 'complain13', pid: p.id }); }
+    else { bump(p, 'morale', -1); log(S, 'info', 'You answer ' + p.name + ': ' + F.en.toLowerCase() + '. They thank you, but it is still on their mind.', { ic: 'complain13', pid: p.id }); }
     E.jot(S, 'People', 'Answered ' + p.name + ' (' + (E.COMPLAINT13[x.c] || [''])[(x.v || 0) % (E.COMPLAINT13[x.c] || ['']).length] + '): ' + F.en.toLowerCase());
     tag(S, n0, { k: 'answer', pid: p.id, fix: fix, match: match ? 1 : 0, cost: F.cost });
     ev(S, { k: 'answer', pid: p.id, c: x.c, fix: fix, match: match ? 1 : 0, cost: F.cost });
@@ -364,14 +396,20 @@
     /* requests of mine that nobody answered */
     (S.backlog || []).slice().forEach(function (x) {
       if (x.due13 == null || x.due13 > wk) return; var p = S.people[x.pid];
-      if (x.kind === 'complain13') { if (p && working(p)) { bump(p, 'morale', -5); p.flight = (p.flight || 0) + .01; E.meter13(S, p, 'jInter', -3); log(S, 'bad', p.name + '\'s complaint was never answered.', { ic: 'complain13', pid: p.id }); ev(S, { k: 'unanswered', pid: p.id, c: x.c }); } drop(S, x); }
+      if (x.kind === 'complain13') {
+        if (p && working(p)) {
+          if (x.tries) { bump(p, 'morale', -2); log(S, 'info', p.name + ' has stopped raising it, but what they complained about is still there.', { ic: 'complain13', pid: p.id }); ev(S, { k: 'lapsed', pid: p.id, c: x.c }); }
+          else { bump(p, 'morale', -5); p.flight = (p.flight || 0) + .01; E.meter13(S, p, 'jInter', -3); log(S, 'bad', p.name + '\'s complaint was never answered.', { ic: 'complain13', pid: p.id }); ev(S, { k: 'unanswered', pid: p.id, c: x.c }); }
+        }
+        drop(S, x);
+      }
       else if (x.kind === 'dayoff13') { if (p && working(p)) { bump(p, 'morale', -3); E.meter13(S, p, 'jInter', -2); log(S, 'bad', p.name + ' asked for a day off and never got an answer.', { ic: 'leave', pid: p.id }); ev(S, { k: 'dayoffLost', pid: p.id }); } drop(S, x); }
       else if (x.kind === 'news13') { var n = E.newsOf13(S, x.news); if (n && n.state === 'open') { tell(S, n, 'grapevine'); log(S, 'bad', 'Nobody told the team. They heard it in the corridor: ' + n.x, { ic: 'mega' }); } drop(S, x); }
     });
     Tt.news.forEach(function (n) { if ((n.state === 'explain' || n.state === 'short') && wk - n.choiceW >= 2) { tell(S, n, 'grapevine'); log(S, 'bad', 'The meeting never happened. The team heard it in the corridor: ' + n.x, { ic: 'mega' }); } });
     Tt.polQ.forEach(function (q) { if (!q.done && wk - q.w >= 2) { q.done = -1; log(S, 'info', 'You never asked the team about ' + q.label + ': the change was not made.', { ic: 'ask13' }); } });
     /* news the team has to hear: people leaving, a client lost */
-    staff(S).forEach(function (p) { if (p.status === 'notice' && !p.told13) { p.told13 = wk; E.news13(S, 1, p.name + ' (' + E.titleOf(S, p) + ') is leaving in week ' + (p.leaveAt || wk + 4) + '.', 'leave:' + p.id); } });
+    staff(S).forEach(function (p) { if (p.status === 'notice' && !p.told13) { p.told13 = wk; E.news13(S, 1, p.name + ' (' + E.titleOf(S, p) + ') is leaving in week ' + (p.leaveAt || wk + 4) + '.', 'leave:' + p.id, !p.letgo13); } });
     var nc = E.activeClients ? E.activeClients(S).length : null;
     if (nc != null) { if (Tt.clients != null && nc < Tt.clients) E.news13(S, 1, 'A client has left: ' + (Tt.clients - nc === 1 ? 'one account fewer.' : (Tt.clients - nc) + ' accounts fewer.'), 'client:' + wk); Tt.clients = nc; }
     (S.orders13 || []).forEach(function (o) { if (!o.told && (o.k === 'office' || o.k === 'branch')) { o.told = 1; E.news13(S, 0, o.k === 'office' ? 'The office moves in week ' + o.ready + '.' : 'A branch opens in week ' + o.ready + '.', 'order:' + o.k + o.w); } });
@@ -417,5 +455,5 @@
     c.cmp13 = e.filter(function (x) { return x.k === 'share' && x.peers > 0; }).length + ((S.th13 && S.th13.cmp && S.th13.cmp <= u) ? 1 : 0);
     return c;
   };
-  ['setTarget13', 'promise13', 'consult13', 'deliver13', 'answer13', 'dayoffAns13', 'giveDayOff13', 'promiseNo13'].forEach(function (n) { E.wrap9(n); });
+  ['setTarget13', 'promise13', 'consult13', 'deliver13', 'answer13', 'dayoffAns13', 'giveDayOff13', 'promiseNo13', 'promiseDone13'].forEach(function (n) { E.wrap9(n); });
 })(typeof window !== 'undefined' ? window : globalThis);
