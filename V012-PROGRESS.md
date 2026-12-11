@@ -1,6 +1,6 @@
 # People Ops v0.12 progress (Build 8: the living office shell)
 
-Prompt: "PEOPLE OPS BUILD 8 (v0.12): THE LIVING OFFICE SHELL", pasted by Cho 11 Dec 2026 16:56 with "Cut the test time in half". Conflicts round answered 17:27 and 17:41, design drafts approved, "Ok to all, build now" 17:51. Branch: build8-living-office. Not merged, not deployed to production.
+Prompt: "PEOPLE OPS BUILD 8 (v0.12): THE LIVING OFFICE SHELL", pasted by Cho 11 Dec 2026 16:56 with "Cut the test time in half". Conflicts round answered 17:27 and 17:41, design drafts approved, "Ok to all, build now" 17:51. Branch: build8-living-office. Merged to main on Cho's word ("just merge this", 11 Dec 2026 19:36); production deploys from main.
 
 | Item | State | Note |
 |---|---|---|
@@ -16,7 +16,8 @@ Prompt: "PEOPLE OPS BUILD 8 (v0.12): THE LIVING OFFICE SHELL", pasted by Cho 11 
 | Report columns | done | src/report12.js. One column a week while 12 weeks or fewer are played, also in a 1-year game; 4-week columns after that. Online game only. The one report change in this build. |
 | Offline v0.10 | unchanged | Not one shared file edited. dist/people-ops-v0.10.html md5 b888158b8e873d517f3254f7f9d6933d, the same as before the build. |
 | Tests | done | New suite test/build8.py: 229 checks (136 desktop, 93 phone). test/api.js: 105 checks (9 new for pitch). Gate figures at the end. |
-| Preview | built | Branch build8-living-office pushed 11 Dec 2026. Vercel preview READY: viatal-peopleops-git-build8-living-office-choviatals-projects.vercel.app. Build log: "migrate: done" (the database variable reaches previews). /api/admin/me and /api/admin/pitch answer 401 without a sign-in, not 503 (the admin variables reach previews). Whether the preview asks for a Vercel login: ยังไม่ verify, the project setting cannot be read from here. Not merged, production untouched. |
+| Preview | built | Branch build8-living-office pushed 11 Dec 2026. Vercel preview READY: viatal-peopleops-git-build8-living-office-choviatals-projects.vercel.app. Build log: "migrate: done" (the database variable reaches previews). /api/admin/me and /api/admin/pitch answer 401 without a sign-in, not 503 (the admin variables reach previews). Whether the preview asks for a Vercel login: ยังไม่ verify, the project setting cannot be read from here. |
+| Merge | done | Merged to main 11 Dec 2026 on Cho's instruction, before his hand test; he tests it together with the next build. Not verified by hand at merge time: frame rate on a real graphics card, pinch zoom on a real phone, the tester-side PDF download. Roll back, if needed: promote the previous production deployment (commit efcf29b) in Vercel. |
 
 Cho's answers (conflicts round, 11 Dec)
 - "Test time" is the automated checks during the build. Cut as agreed: offline walkthrough once (the checksum proves the frozen file), timed checks on a stepped clock, second pass only on the suites that changed.
