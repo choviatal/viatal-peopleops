@@ -71,7 +71,7 @@
       var q = E.posOf(S, p), known = E.knows(S, p), gap = E.payGap(S, p), st = E.shownStress ? E.shownStress(S, p) : p.stress, lk = E.loadKnown ? E.loadKnown(S, p) : true, lv = lk && E.working(p) ? E.loadView(S, p) : null;
       var lw = lv ? U.v6.loadWord(lv.L) : null, c = p.contract;
       return {
-        who: h.avatar(p) + '<span class="ro-n"><b>' + esc(p.name) + '</b>' + (p.status === 'notice' ? ' <span class="pill bad">Resigned</span>' : '') + (p.sick > 0 && p.offWhy === 'start' ? ' <span class="pill info">Starts next week</span>' : '') + '<small>' + esc(q ? q.title : '') + '</small></span>',
+        who: h.avatar(p) + '<span class="ro-n"><b>' + esc(p.name) + '</b>' + (p.status === 'notice' ? ' <span class="pill bad">' + (p.letgo13 ? 'Leaving' : 'Resigned') + '</span>' : '') + (p.sick > 0 && p.offWhy === 'start' ? ' <span class="pill info">' + (p.startW13 ? 'Starts week ' + p.startW13 : 'Starts next week') + '</span>' : '') + '<small>' + esc(q ? q.title : '') + '</small></span>',
         team: '<span class="grp-dot" style="display:inline-block;background:' + h.unit(p.dept).color + '"></span> ' + esc(h.unit(p.dept).en),
         time: esc(E.service8 ? E.service8(p.tenure || 0) : (p.tenure || 0) + ' wk'),
         contract: c ? '<span class="pill ' + (c.end - S.week <= 4 ? 'bad' : 'mixed') + '">' + c.term + '-month, ends week ' + c.end + '</span>' : '<span class="small muted">Permanent</span>',

@@ -50,7 +50,8 @@
     if (!r) return '';
     var early = r.status === 'playing';
     return ib('ad11Open', early ? IC.eye : IC.report8, early ? (canOpen(r) ? 'Early read' : 'Early read opens at week ' + EARLY) : 'Open the report', { run: r.id }, { off: !canOpen(r) }) +
-      ib('ad11Pdf', IC.pdf8, early ? 'Early read as PDF' : 'Report as PDF', { run: r.id }, { off: !canOpen(r) });
+      ib('ad11Pdf', IC.pdf8, early ? 'Early read as PDF' : 'Report as PDF', { run: r.id }, { off: !canOpen(r) }) +
+      ib('ad11Copy', IC.play, 'Play a copy: opens this run where it stands, in a new tab. Nothing is saved, the tester\'s run is not touched.', { run: r.id });
   }
   function testerActs(t) {
     var r = last(t), playing = r && r.status === 'playing', locked = t.seen && now() - t.seen < ONLINE_MS;
@@ -109,7 +110,7 @@
   U.shell = function () {
     if (!UI.ad11) return shell11.apply(this, arguments);
     var body = AD.view === 'gone' ? '<div class="gate10"><div class="g10-card"><h2>Signed out</h2><p class="small muted">Your admin session has ended.</p><button class="btn primary g10-go" data-act="ad11Reload">Sign in again</button></div></div>'
-      : '<div class="g-admin"><div class="ad11"><div class="at-top"><div class="g10-brand"><span class="logo">P</span><div><b>People Ops</b><span>Admin</span></div></div><span class="top-gap"></span><button class="btn" data-act="ad11Pitch" data-tip="Opens a ready-made company at week 6 in a new tab. Nothing is saved.">' + ico(IC.play, 15) + ' Pitch mode</button>' + ib('ad11Out', IC.signout11, 'Sign out') + '</div>' +
+      : '<div class="g-admin"><div class="ad11"><div class="at-top"><div class="g10-brand"><span class="logo">P</span><div><b>People Ops</b><span>Admin</span></div></div><span class="top-gap"></span><button class="btn" data-act="ad11Pitch" data-tip="Opens a ready-made company at week 6 in a new tab. Nothing is saved.">' + ico(IC.play, 15) + ' Pitch mode</button><button class="btn" data-act="ad11Fresh" data-tip="A new game in a new tab, as a tester gets it. Nothing is saved and no code is used.">' + ico(IC.pen || IC.play, 15) + ' New unsaved game</button>' + ib('ad11Out', IC.signout11, 'Sign out') + '</div>' +
         (AD.err ? '<div class="lg-msg bad">' + esc(AD.err) + '</div>' : '') + (AD.view === 'tester' ? testerHtml() : AD.view === 'report' ? reportHtml() : listHtml()) + '</div></div>';
     return body + (UI.dlg && U.dialogs[UI.dlg.type] ? U.dialogs[UI.dlg.type](U.state, UI.dlg) : '') + '<div class="toasts">' + U.toastsHtml() + '</div>';
   };
@@ -119,6 +120,14 @@
 
   var A = U.ACT;
   A.ad11Reload = function () { location.reload(); };
+  /* v0.13: the same game code as pitch mode, started from a tester's saved run or from nothing; neither writes anything */
+  A.ad11Copy = function (d) { window.open('/admin/pitch#run=' + d.run, '_blank', 'noopener'); };
+  A.ad11Fresh = function () { UI.dlg = { type: 'ad11Fresh' }; render(); };
+  U.dialogs.ad11Fresh = function () {
+    return h.dlg('New unsaved game', 'As a tester gets it, without a code', '<p>Opens in a new tab. Nothing is saved, no code is used, and it does not appear in the tester list or the numbers.</p>',
+      '<button class="btn" data-act="closeDlg">Cancel</button><button class="btn" data-act="ad11FreshGo" data-v="a">Assessment</button><button class="btn" data-act="ad11FreshGo" data-v="y">1 year</button><button class="btn primary" data-act="ad11FreshGo" data-v="q">12 weeks</button>');
+  };
+  A.ad11FreshGo = function (d) { UI.dlg = null; render(); window.open('/admin/pitch#new=' + d.v, '_blank', 'noopener'); };
   A.ad11Pitch = function () { window.open('/admin/pitch', '_blank', 'noopener'); };   /* v0.12: pitch mode, in its own tab; it writes nothing, so the tester list and the stats never see it */
   A.ad11Out = function () { api('logout', {}).then(function () { location.reload(); }); };
   A.ad11Back = function () { UI.dlg = null; AD.view = AD.view === 'report' && AD.rep && AD.rep.from === 'tester' ? 'tester' : 'list'; AD.rep = null; U.state = null; render(); window.scrollTo(0, 0); load(); };

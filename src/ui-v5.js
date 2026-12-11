@@ -45,7 +45,7 @@
   /* ---------- the one list: Warning, Problem, People, Activity ---------- */
   var VIEWS = [['warning', 'Warning', 'warn'], ['problem', 'Problem', 'problem'], ['people', 'People', 'people'], ['activity', 'Activity', 'activity']];
   U.LOG_VIEWS = VIEWS;
-  function needBlock(S, x) { return x.kind !== 'support' && x.kind !== 'payroll' && E.backlogPlanned(S, x) < (x.kind === 'union' ? x.blocks - x.done : 1); }
+  function needBlock(S, x) { return x.kind !== 'support' && x.kind !== 'payroll' && !(E.ASK13 && E.ASK13[x.kind]) && E.backlogPlanned(S, x) < (x.kind === 'union' ? x.blocks - x.done : 1); }
   function viewOf(f) { return f.t === 'bad' ? (f.nofix ? (f.pid ? 'people' : 'activity') : 'problem') : f.t === 'people' || f.t === 'team' || f.t === 'move' ? 'people' : 'activity'; }
   function warnHtml(S, W) {
     var rows = W.alerts.map(function (a) {
@@ -69,7 +69,7 @@
     return chips + (list.length ? '<ul class="feed">' + list.map(U.feedLi).join('') + '</ul>' : '<div class="empty">' + (mvOnly ? 'Nobody has joined, left or moved yet.' : 'Nothing yet.') + '</div>');
   }
   function viewTabs(S, cur, act, W) {
-    var n = { warning: W.alerts.length + (W.warn9 ? W.warn9.length : 0) + S.backlog.filter(function (x) { return x.kind === 'support'; }).length + (S.payrun && !S.payrun.approved && !S.payrun.checked ? 1 : 0), problem: W.problems.n };
+    var n = { warning: W.alerts.length + (W.warn9 ? W.warn9.length : 0) + S.backlog.filter(function (x) { return x.kind === 'support' || (E.ASK13 && E.ASK13[x.kind]); }).length + (S.payrun && !S.payrun.approved && !S.payrun.checked ? 1 : 0), problem: W.problems.n };
     return '<div class="lv-tabs" role="tablist">' + VIEWS.map(function (v) {
       return '<button role="tab" data-act="' + act + '" data-v="' + v[0] + '" aria-selected="' + (cur === v[0]) + '" data-tip="' + v[1] + '" aria-label="' + v[1] + '">' + ico(IC[v[2]], 17) + '<small>' + v[1] + '</small>' + (n[v[0]] ? '<i class="n">' + n[v[0]] + '</i>' : '') + '</button>';
     }).join('') + '</div>';

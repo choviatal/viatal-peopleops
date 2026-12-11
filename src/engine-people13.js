@@ -21,6 +21,7 @@
   function drop(S, x) { S.backlog = (S.backlog || []).filter(function (y) { return y !== x; }); }
   function deptOf(S, p) { var q = E.posOf(S, p); return q ? q.dept : p.dept; }
 
+  E.ASK13 = { complain13: 1, dayoff13: 1, news13: 1 };   /* requests answered on their own card, never with a calendar block */
   /* ---------- new kinds of decision, each on one lens ---------- */
   E.DEC9.setTarget13 = ['dev', 'Set a target'];
   E.DEC9.promise13 = ['fair', 'Made a promise'];
@@ -168,22 +169,34 @@
   };
 
   /* ---------- T2 fair rules: ask the team before a change, or change now ---------- */
-  var POLFN = { togglePolicy: 1, setPolicy: 1, setBenefit: 1, followHq: 1, copyPolicies: 1 }, polDepth = 0;
+  var POLFN = { togglePolicy: 1, setPolicy: 1, policyLevel: 1, setBenefit: 1, followHq: 1, copyPolicies: 1 }, polDepth = 0;
   function polLabel(f, a) {
     var id = f === 'followHq' ? a[1] : a[0], P = (D.POLICIES || []).filter(function (x) { return x.id === id; })[0], B = (D.BENEFITS || []).filter(function (x) { return x.id === id; })[0];
     return f === 'copyPolicies' ? 'the branch policies' : P ? P.en : B ? B.en : 'a policy';
   }
-  function polLoc(f, a) { return f === 'togglePolicy' ? a[1] : f === 'setPolicy' ? a[2] : f === 'followHq' ? a[0] : f === 'copyPolicies' ? a[1] : null; }
+  function polLoc(f, a) { return f === 'togglePolicy' ? a[1] : f === 'setPolicy' || f === 'policyLevel' ? a[2] : f === 'followHq' ? a[0] : f === 'copyPolicies' ? a[1] : null; }
   Object.keys(POLFN).forEach(function (f) {
     var f0 = E[f]; if (!f0) return;
     E[f] = function (S) {
-      var a = Array.prototype.slice.call(arguments, 1), app = S && S.th13 && S.th13.applying, n0 = S ? S.nJ || 0 : 0, was = S && S.th13 && E.pol ? E.pol(S, 'hq', 'appeal') : 0;
+      var a = Array.prototype.slice.call(arguments, 1), top = S && S.th13 && polDepth === 0, app = top && S.th13.applying, n0 = S ? S.nJ || 0 : 0;
+      var id = f === 'followHq' ? a[1] : a[0], l = polLoc(f, a) || 'hq', P = D.POLICY[id], B = D.BENEFIT && D.BENEFIT[id];
+      function now() { return f === 'setBenefit' ? E.ben(S, id) : P ? E.pol(S, l, id) : null; }
+      var before = top ? now() : null, appeal0 = top ? E.pol(S, 'hq', 'appeal') : 0;
       polDepth++; var r; try { r = f0.apply(this, arguments); } finally { polDepth--; }
-      if (polDepth || !S || !S.th13 || r === false || (r && r.err)) return r;
-      var l = polLoc(f, a) || 'hq', now = E.pol(S, 'hq', 'appeal');
-      if (now && !was) E.meterAll13(S, 'jProc', W.T2.appealOn); else if (was && !now) E.meterAll13(S, 'jProc', -W.T2.appealOn);
-      if (app) { E.meterAll13(S, 'jProc', W.T2.consulted, function (p) { return (E.locOf(S, p) || 'hq') === l || l === 'hq'; }); ev(S, { k: 'pol', id: a[0], asked: 1 }); }
-      else { E.meterAll13(S, 'jProc', W.T2.noConsult, function (p) { return (E.locOf(S, p) || 'hq') === l || l === 'hq'; }); ev(S, { k: 'pol', id: a[0], asked: 0 }); var j = lastJ(S, n0); if (j) { j.t13 = j.t13 || {}; j.t13.k = 'pol'; j.t13.asked = 0; } }
+      if (!top || r === false || (r && r.err)) return r;
+      var after = now(); if (f !== 'copyPolicies' && before === after) return r;        /* nothing changed */
+      function here(p) { return l === 'hq' || (E.locOf(S, p) || 'hq') === l; }
+      var appeal1 = E.pol(S, 'hq', 'appeal'); if (appeal1 && !appeal0) E.meterAll13(S, 'jProc', W.T2.appealOn); else if (appeal0 && !appeal1) E.meterAll13(S, 'jProc', -W.T2.appealOn);
+      /* fair rules: a change made after asking the team builds trust in the rules; one made without asking costs it */
+      E.meterAll13(S, 'jProc', app ? W.T2.consulted : W.T2.noConsult, here);
+      ev(S, { k: 'pol', id: id, asked: app ? 1 : 0 });
+      if (!app) {
+        var j = lastJ(S, n0); if (j) { j.t13 = j.t13 || {}; j.t13.k = 'pol'; j.t13.asked = 0; }
+        /* what the team has to be told: a benefit or a freedom taken away is bad news; a new policy is an announcement. Asked first, they already know. */
+        if (f === 'setBenefit' && after < before && B) E.news13(S, 1, 'The ' + B.en.toLowerCase() + ' benefit is cut.', 'ben:' + id + ':' + S.week);
+        else if (P && before && !after && { flex: 1, hybrid: 1, opendoor: 1 }[id]) E.news13(S, 1, P.en + ' ends.', 'pol:' + id + ':' + S.week);
+        else if (P && !before && after) E.news13(S, 0, 'New policy: ' + P.en + '.', 'pol:' + id + ':' + S.week);
+      }
       E.hyg13(S); return r;
     };
   });
@@ -363,7 +376,7 @@
   var oneTopic0 = E.oneTopic;
   E.oneTopic = function (S, p, topic) {
     if (topic && topic.k === 'target13') return E.setTarget13(S, p.id, topic.v);
-    if (topic && topic.k === 'promise13') return E.promise13(S, p.id, topic.v, S.week + (topic.due || 3));
+    if (topic && topic.k === 'promise13') { var pv = String(topic.v).split(':'); return E.promise13(S, p.id, pv[0], S.week + (+pv[1] || 3)); }
     return oneTopic0.apply(this, arguments);
   };
   var topicsFor0 = E.topicsFor;
@@ -412,6 +425,7 @@
     staff(S).forEach(function (p) { if (p.status === 'notice' && !p.told13) { p.told13 = wk; E.news13(S, 1, p.name + ' (' + E.titleOf(S, p) + ') is leaving in week ' + (p.leaveAt || wk + 4) + '.', 'leave:' + p.id, !p.letgo13); } });
     var nc = E.activeClients ? E.activeClients(S).length : null;
     if (nc != null) { if (Tt.clients != null && nc < Tt.clients) E.news13(S, 1, 'A client has left: ' + (Tt.clients - nc === 1 ? 'one account fewer.' : (Tt.clients - nc) + ' accounts fewer.'), 'client:' + wk); Tt.clients = nc; }
+    if ((S.feed || []).some(function (f) { return f.w === wk && /Penalty notice/.test(f.x || ''); })) E.news13(S, 1, 'The company has been fined.', 'fine:' + wk);
     (S.orders13 || []).forEach(function (o) { if (!o.told && (o.k === 'office' || o.k === 'branch')) { o.told = 1; E.news13(S, 0, o.k === 'office' ? 'The office moves in week ' + o.ready + '.' : 'A branch opens in week ' + o.ready + '.', 'order:' + o.k + o.w); } });
     /* complaints and days off: who speaks up this week */
     var open = (S.backlog || []).filter(function (x) { return x.kind === 'complain13'; }).length;

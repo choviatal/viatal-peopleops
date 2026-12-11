@@ -82,6 +82,7 @@
       '<p class="small muted">Game figures from the Labour Protection Act s.17, s.118, s.119. Not legal advice.</p>';
     var foot = '<button class="btn" data-act="closeDlg">Keep ' + esc(first(p.name)) + '</button><span class="top-gap"></span>' +
       (T.total ? '<button class="btn danger" data-act="fireDo" data-pid="' + p.id + '" data-how="nopay">Let go, do not pay</button>' : '') +
+      (!T.mis && p.status !== 'notice' ? '<button class="btn danger" data-act="fireDo" data-pid="' + p.id + '" data-how="notice" data-tip="They keep working, and are paid, for 4 more weeks. The team sees a colleague who is leaving.">Let go, works 4 more weeks</button>' : '') +
       '<button class="btn danger primary" data-act="fireDo" data-pid="' + p.id + '" data-how="pay">' + (T.total ? 'Let go and pay ' + baht(T.total) : 'Let go') + '</button>';
     return dlg('Let ' + p.name + ' go?', esc(q ? q.title : ''), body, foot);
   };

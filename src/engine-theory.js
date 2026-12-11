@@ -99,7 +99,9 @@
     return S.th13;
   }
   E.th13 = ensure;
-  E.migrate13 = function (S) { if (S && S.people && !S.th13) { ensure(S); S.migrated13 = S.week; } return S; };
+  /* an unfinished save from before v0.13: the three meters start at the trust the person had, the driver comes from their own dials on a fixed seed,
+     what was bought stays ready. A finished run is never passed in here. */
+  E.migrate13 = function (S) { if (S && S.people && !S.th13 && !S.over) { ensure(S); E.sync13(S); E.hyg13(S); E.peers13(S); staff(S).forEach(function (p) { E.eff13(S, p); }); S.migrated13 = S.week; } return S; };
 
   /* ---------- T2 Organizational justice: three meters, one blend ----------
      Formula: trustCeo = 0.3 x jDist + 0.35 x jProc + 0.35 x jInter. Read only: the older rules still read p.trustCeo, and what they add to it

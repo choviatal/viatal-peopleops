@@ -4,7 +4,7 @@
   var D = window.PO_DATA, E = window.PO, U = window.PO_UI, UI = U.UI, h = U.h, IC = U.IC;
   var esc = h.esc, baht = h.baht, full = h.full, pc = h.pc, sgn = h.sgn, unit = h.unit, meter = h.meter, dlg = h.dlg, toast = h.toast, save = h.save, ico = h.ico;
   function render() { U.render(); }
-  var POL_IC = { comms: 'mega', townhallm: 'mega', opendoor: 'door', checkins: 'review', conduct: 'conduct', handover: 'send', flex: 'flex', hybrid: 'home', overtime: 'clock', approvals: 'stamp' }, BEN_IC = { health: 'heart', pf: 'money', bonus: 'recog', meal: 'coffee', transport: 'pin', training: 'coach', leave: 'leave', wellness: 'smile' }, TRACK_IC = { IT: 'cpu', 'HR systems': 'people', Workplace: 'office' };
+  var POL_IC = { comms: 'mega', townhallm: 'mega', opendoor: 'door', checkins: 'review', conduct: 'conduct', handover: 'send', flex: 'flex', hybrid: 'home', overtime: 'clock', approvals: 'stamp', appeal: 'scale' }, BEN_IC = { health: 'heart', pf: 'money', bonus: 'recog', meal: 'coffee', transport: 'pin', training: 'coach', leave: 'leave', wellness: 'smile' }, TRACK_IC = { IT: 'cpu', 'HR systems': 'people', Workplace: 'office' };
   function locSeg(S) {
     if (!S.branch) return '';
     return '<div class="seg loc-seg" role="group" aria-label="Location">' + E.locIds(S).map(function (l) { return '<button data-act="hubLoc" data-v="' + l + '" aria-pressed="' + (UI.hubLoc === l) + '">' + esc(E.locName(S, l)) + '</button>'; }).join('') + '</div>';
@@ -113,7 +113,7 @@
     var have = E.up(S, u.id, l), chk = have ? {} : E.canBuy(S, u.id, l), locked = !have && u.loc && (u.minOffice || 0) > E.loc(S, l).office;
     return '<div class="card up' + (have ? ' have' : '') + (locked ? ' locked' : '') + '" data-tip="' + esc(u.fx) + (chk.err ? ' ' + esc(chk.err) + '.' : '') + '"><div class="up-h"><span class="hic">' + ico(IC[locked ? 'lock' : icon] || IC.building, 16) + '</span><h4>' + esc(u.en) + '</h4></div>' +
       '<div class="up-cost">' + (u.cost ? '<span>' + baht(u.cost) + '</span>' : '') + '<span>' + baht(u.upkeep) + '/mo</span></div><p class="small muted">' + esc(u.fx) + '</p>' +
-      (have ? '<span class="pill good" data-ic="check">Installed</span>' : '<button class="btn small primary" data-act="buy" data-id="' + u.id + '"' + (chk.err ? ' disabled' : '') + '>Install</button>') + '</div>';
+      (have ? '<span class="pill good" data-ic="check">Installed</span>' : E.ordered13 && E.ordered13(S, 'up', u.id, l) ? '<span class="pill mixed" data-ic="order13">Ordered: ready in week ' + E.ordered13(S, 'up', u.id, l).ready + '</span>' : '<button class="btn small primary" data-act="buy" data-id="' + u.id + '"' + (chk.err ? ' disabled' : '') + ' data-tip="You pay now. It works, and costs its upkeep, from the ready week.">Order · ready in ' + (E.leadOf13 ? E.leadOf13(S, 'up', u.id) : 0) + (E.leadOf13 && E.leadOf13(S, 'up', u.id) === 1 ? ' week' : ' weeks') + '</button>') + '</div>';
   }
   /* an office drawn from above and to the side: one block, two, three */
   function cube(x, y, w, hgt, c) {

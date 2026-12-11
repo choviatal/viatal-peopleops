@@ -412,7 +412,7 @@
         if (rq) { dropBacklog(S, rq); p.trustCeo = clamp(p.trustCeo + 4, 0, 100); msg += ' Their request is answered.'; }
         if (wm) { msg += ' ' + wm.name + ' sat in, so ' + p.name.split(' ')[0] + ' kept it safe.'; p.trustMgr = clamp(p.trustMgr + 1.5, 0, 100); }
         else { var su = skipUpset(S, p); if (su) msg += ' ' + su; }
-        log(S, 'people', msg); if (!wm || rnd(S) < .3) E.talk(S, { p: p, via: 'your 1:1 with ' + p.name }); if (!wm || rnd(S) < .5) E.oneTopic(S, p, b.topic); break;
+        log(S, 'people', msg); if (!wm || rnd(S) < .3) E.talk(S, { p: p, via: 'your 1:1 with ' + p.name }); if (!wm || rnd(S) < .5 || (b.topic && /13$/.test(b.topic.k))) E.oneTopic(S, p, b.topic); break;
       case 'walk':
         if (b.dept === 'all') {   /* v0.9: a small office is one room: one walk sees every team at head office */
           var hqd = E.hqTeams(S), mw = [];
