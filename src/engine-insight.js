@@ -55,7 +55,7 @@
   E.blurb = function (S, p) {
     function r(tone, text) { return { tone: tone, text: text }; }
     if (p.status === 'notice') return r('bad', 'Has resigned and is working their notice.');
-    if (p.sick > 0 && p.offWhy === 'start') return r('info', 'Hired. Starts next week.');
+    if (p.sick > 0 && p.offWhy === 'start') return r('info', p.startW13 ? 'Hired. Starts in week ' + p.startW13 + '.' : 'Hired. Starts next week.');
     if (p.sick > 0) return r('bad', 'Off sick this week: burned out.');
     var bl = S.backlog.filter(function (x) { return x.pid === p.id && x.kind !== 'support'; })[0];
     if (bl) return r('warn', 'Waiting on you: ' + ({ req1on1: 'asked for a 1:1', pay: 'wants to talk about pay', conflict: 'in open conflict with a colleague', grievance: 'filed a complaint', probation: 'probation review is due' }[bl.kind] || 'needs a decision') + '.');

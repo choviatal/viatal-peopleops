@@ -41,7 +41,7 @@
   var shell = U.shell;
   U.shell = function () {
     var out = shell.apply(this, arguments);
-    out = out.replace(/(<div class="org-pick"><b>[^<]*<\/b>)/, '$1<span class="me10">Pitch mode</span>');
+    out = out.replace(/(<div class="org-pick"><b>[^<]*<\/b>)/, '$1<span class="me10">' + (U.PITCH12.kind === 'copy' ? 'Copy of a run' : U.PITCH12.kind === 'new' ? 'Unsaved game' : 'Pitch mode') + '</span>');
     out = out.replace(/<button class="side-item" data-act="newAsk" data-tip="New game" aria-label="New game">[\s\S]*?<\/button>/, '<button class="side-item" data-act="pitchExit" data-tip="Exit pitch mode" aria-label="Exit pitch mode">' + ico(IC.exit12, 20) + '</button>');
     out = out.replace(/<button class="btn primary" data-act="newDo">New game<\/button>/g, '<button class="btn primary" data-act="pitchAgain">' + AGAIN + '</button>');
     return out + '<div class="pitch12" role="note">' + (U.PITCH12.kind === 'copy' ? 'Copy: nothing is saved' : U.PITCH12.kind === 'new' ? 'Unsaved game' : 'Pitch mode') + '</div>';

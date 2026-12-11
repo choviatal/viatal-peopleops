@@ -46,6 +46,8 @@ def run(width, height, tag):
             return pg
         def nosway(pg, why): ok(pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), f'[{tag}] {why}: nothing scrolls sideways')
         def clean(pg, why): ok(not BAN.search(pg.inner_text('body')), f'[{tag}] {why}: no theory word on the screen')
+        SH = ROOT / 'shots'; SH.mkdir(exist_ok=True)
+        def shot(pg, n): pg.wait_for_timeout(250); pg.screenshot(path=str(SH / f'b9-{tag}-{n}.png'))
         def cards(pg): return pg.locator('.bell-wrap .bl-card.ask13').count()
 
         # ---------- admin: sign in; the two new buttons ----------
@@ -70,7 +72,7 @@ def run(width, height, tag):
         g.evaluate("(() => { const S = PO_UI.state; S.backlog = S.backlog.filter(x => !PO.ASK13[x.kind]); PO.news13(S, 1, 'A key client has cut its order.', 't1'); PO_UI.UI.bell = true; PO_UI.render(); })()")
         g.wait_for_selector('.bell-wrap .bl-card.ask13'); n0 = cards(g)
         ok(n0 == 1 and g.locator('.bell-wrap .bl-card.ask13 [data-act=deliver13]').count() == 3 and 'Bad news to tell the team' in g.inner_text('.bell-wrap .bl-card.ask13'), f'[{tag}] bad news: one card, three ways to tell it')
-        clean(g, 'news card'); nosway(g, 'news card')
+        clean(g, 'news card'); nosway(g, 'news card'); shot(g, '01-news')
         g.click('.bell-wrap .bl-card.ask13 [data-act=deliver13][data-v=short]'); g.wait_for_timeout(200)
         ok(cards(g) == 0 and g.evaluate("PO_UI.state.cal.some(b => b && b.t === 'announce13') || (PO_UI.state.th13.pend || []).length > 0"), f'[{tag}] short announcement: the card goes, one block is booked')
         ok(g.evaluate("PO.describeBlock(PO_UI.state, { t: 'announce13' }).label") == 'Short announcement', f'[{tag}] the booked block has a name on the calendar')
@@ -80,7 +82,7 @@ def run(width, height, tag):
         g.evaluate(f"(() => {{ const S = PO_UI.state; PO.pushBacklog(S, {{ kind: 'complain13', pid: '{pid}', c: 'tools', v: 0, due: 999, due13: S.week + 3, tries: 0 }}); PO_UI.UI.bell = true; PO_UI.render(); }})()")
         g.wait_for_selector('.bell-wrap .bl-card.ask13 [data-act=answer13]')
         ok(g.locator('.bell-wrap .bl-card.ask13 [data-act=answer13]').count() == 9, f'[{tag}] complaint: nine possible answers, no label that gives the kind away')
-        g.click('.bell-wrap .bl-card.ask13 [data-act=answer13][data-v=recog]'); g.wait_for_timeout(200)
+        g.click('.bell-wrap .bl-card.ask13 [data-act=answer13][data-v=recog]'); g.wait_for_timeout(200); shot(g, '02-complaint')
         ok(cards(g) == 1 and 'still on their mind' in g.inner_text('.bell-wrap .bl-card.ask13') and g.locator('.bell-wrap .bl-card.ask13 [data-act=answer13][data-v=recog]').is_disabled(), f'[{tag}] the wrong kind of answer: the complaint stays, that answer is used up')
         g.click('.bell-wrap .bl-card.ask13 [data-act=answer13][data-v=tools]'); g.wait_for_timeout(200)
         ok(cards(g) == 0, f'[{tag}] the matching answer closes the complaint')
@@ -91,7 +93,7 @@ def run(width, height, tag):
         ok(g.locator('.bell-wrap .bl-card.ask13 [data-act=dayoff13]').count() == 3 and g.get_attribute('.bell-wrap .bl-card.ask13 [data-act=reason13]', 'aria-pressed') == 'false', f'[{tag}] day off: give, promise for later or decline, with a reason switch')
         g.click('.bell-wrap .bl-card.ask13 [data-act=reason13]'); g.wait_for_timeout(150)
         ok(g.get_attribute('.bell-wrap .bl-card.ask13 [data-act=reason13]', 'aria-pressed') == 'true' and 'Reason given' in g.inner_text('.bell-wrap .bl-card.ask13 [data-act=reason13]'), f'[{tag}] the reason switch turns on')
-        nosway(g, 'day-off card'); g.click('.bell-wrap .bl-card.ask13 [data-act=dayoff13][data-v=later]'); g.wait_for_timeout(200)
+        nosway(g, 'day-off card'); shot(g, '03-dayoff'); g.click('.bell-wrap .bl-card.ask13 [data-act=dayoff13][data-v=later]'); g.wait_for_timeout(200)
         ok(cards(g) == 0 and g.evaluate(f"PO.openPromises13(PO_UI.state, '{pid}').some(x => x.what === 'dayoff')"), f'[{tag}] not now: it becomes a promise with a date')
         ok(g.evaluate("(PO_UI.decisionsHtml(PO_UI.state).match(/data-act=\"reason13\"/g) || []).length === (PO_UI.decisionsHtml(PO_UI.state).match(/data-act=\"(decide|decideTrain)\" data-id=\"b\\d+\" data-v=\"(0|no)\"/g) || []).length"), f'[{tag}] every older request card has the reason switch beside Decline')
         g.evaluate("PO_UI.UI.bell = false; PO_UI.render()")
@@ -100,7 +102,7 @@ def run(width, height, tag):
         g.evaluate(f"PO_UI.ACT.seePerson({{ id: '{pid}' }})"); g.wait_for_selector('.kv13')
         t = g.inner_text('.kv13')
         ok(all(k in t for k in ('Target', 'Your promises', 'What you have noticed', 'Day off')) and 'a day off by week' in t and 'Steady' in t, f'[{tag}] profile: target, promises, what you have noticed, day off')
-        clean(g, 'profile'); nosway(g, 'profile')
+        clean(g, 'profile'); nosway(g, 'profile'); g.evaluate("document.querySelector('.kv13').scrollIntoView({ block: 'center' })"); shot(g, '04-profile')
         g.click('.kv13 .prom13 [data-act=giveDayOff13]'); g.wait_for_timeout(200)
         ok(g.evaluate(f"PO_UI.state.people['{pid}'].off13 === PO_UI.state.week + 1 && PO.openPromises13(PO_UI.state, '{pid}').length === 0") and 'kept 1' in g.inner_text('.kv13'), f'[{tag}] the day off is given from the profile: the promise is kept')
         g.evaluate(f"(() => {{ const S = PO_UI.state, p = S.people['{pid}']; PO.hint13(S, p, null); PO_UI.render(); }})()")
@@ -109,7 +111,7 @@ def run(width, height, tag):
         # the 1:1: agree a target, make a promise with a due week
         g.evaluate(f"PO_UI.ACT.oneAsk({{ pid: '{pid}', opts: '1' }})"); g.wait_for_selector('[data-act=pickTopic][data-k=target13]')
         ok(g.locator('[data-act=pickTopic][data-k=target13]').count() == 3 and g.locator('[data-act=pickTopic][data-k=promise13]').count() == 4 and g.locator('[data-act=pickSet][data-f=due13]').count() == 4, f'[{tag}] 1:1: three targets, four promises, a due week')
-        clean(g, '1:1 picker'); nosway(g, '1:1 picker')
+        clean(g, '1:1 picker'); nosway(g, '1:1 picker'); g.evaluate("document.querySelector('[data-act=pickTopic][data-k=target13]').scrollIntoView({ block: 'start' })"); shot(g, '05-one-on-one')
         g.click('[data-act=pickSet][data-f=due13][data-v="2"]'); g.wait_for_timeout(120); g.click('[data-act=pickTopic][data-k=promise13][data-v="train:2"]'); g.wait_for_timeout(120)
         ok(g.evaluate("PO_UI.UI.pick.topic && PO_UI.UI.pick.topic.k === 'promise13' && PO_UI.UI.pick.topic.v === 'train:2'"), f'[{tag}] 1:1: a promise of training in 2 weeks is the topic')
         g.click('[data-act=pickTopic][data-k=target13][data-v=stretch]'); g.wait_for_timeout(120)
@@ -124,7 +126,7 @@ def run(width, height, tag):
         pol = g.evaluate("PO_DATA.POLICIES.filter(p => !PO.pol(PO_UI.state, 'hq', p.id) && !p.mand && !p.set && p.id !== 'appeal')[0].id")
         g.click(f'[data-act=policy][data-id={pol}]'); g.wait_for_selector('.dlg [data-act=ask13Do]')
         ok(g.locator('.dlg [data-act=ask13Do]').count() == 2 and 'Ask the team first' in g.inner_text('.dlg'), f'[{tag}] hub: a policy change asks first or changes now')
-        clean(g, 'ask dialog'); nosway(g, 'ask dialog'); g.click('.dlg [data-act=ask13Do][data-v=ask]'); g.wait_for_timeout(200)
+        clean(g, 'ask dialog'); nosway(g, 'ask dialog'); shot(g, '06-ask-first'); g.click('.dlg [data-act=ask13Do][data-v=ask]'); g.wait_for_timeout(200)
         ok(g.evaluate(f"!PO.pol(PO_UI.state, 'hq', '{pol}') && PO_UI.state.th13.polQ.some(q => !q.done) && (PO_UI.state.cal.some(b => b && b.t === 'consult13') || (PO_UI.state.th13.pend || []).length > 0)"), f'[{tag}] ask first: nothing changes yet, one block is booked')
         g.click('[data-act=policy][data-id=appeal]'); g.wait_for_selector('.dlg [data-act=ask13Do]'); g.click('.dlg [data-act=ask13Do][data-v=now]'); g.wait_for_timeout(200)
         ok(g.evaluate("!!PO.pol(PO_UI.state, 'hq', 'appeal')"), f'[{tag}] change now: the policy is on at once')
@@ -134,7 +136,7 @@ def run(width, height, tag):
         ok(g.locator(f'[data-act=buy][data-id={uid}]').count() == 1 and f'ready in {lead} week' in g.inner_text(f'[data-act=buy][data-id={uid}]'), f'[{tag}] hub: an upgrade says how long it takes before you order ({uid}, {lead})')
         wk = g.evaluate("PO_UI.state.week"); g.click(f'[data-act=buy][data-id={uid}]'); g.wait_for_timeout(200)
         ok(g.locator(f'[data-act=buy][data-id={uid}]').count() == 0 and f'Ordered: ready in week {wk + lead}' in g.inner_text('body') and g.evaluate(f"!PO.up(PO_UI.state, '{uid}', 'hq')"), f'[{tag}] hub: ordered, paid, not yet working, with its ready week')
-        nosway(g, 'hub with an order')
+        nosway(g, 'hub with an order'); g.evaluate("(document.querySelector('.pill[data-ic=order13]') || document.body).scrollIntoView({ block: 'center' })"); shot(g, '07-order')
 
         # let go with notice: the person is shown as leaving
         vid = g.evaluate(STAFF + ".filter(p => !PO.posOf(PO_UI.state, p).isMgr)[0].id")

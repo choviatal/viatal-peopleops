@@ -6,12 +6,12 @@ Prompt: people-ops-build9-prompt-v5.md, sent by Cho 11 Dec 2026 19:57. Conflicts
 |---|---|---|
 | Stage 0 Offline frozen, baselines | done | offline-v0.10/ is the offline game's own copy; `node build.js` builds from it, md5 b888158b8e873d517f3254f7f9d6933d unchanged. test/baseline.js wrote test/fixtures/v012-ref.json (20 seeds) and v012-save-week5.json before any rule changed. |
 | Stage 1 Player seat hook (section 5) | done | 102 checks now read S.playerSeat through E.meId, E.me, E.isMe; 37 lines kept (top seat). List: docs/SEAT-HOOK-CHECKS.md. Proof: same state and same report as v0.12 on 20 of 20 seeds. Commit 8e44190. |
-| Stage 2 Lead times (section 4) | todo | |
-| Stage 3 Theory engine T1 to T4 (sections 1, 2) | todo | |
-| Stage 4 Report facts, floor, screens (section 3) | todo | |
-| Stage 5 Bots, balance, tests, docs | todo | |
-| Stage 6 Gate, preview, report | todo | |
-| Admin: Play a copy, New unsaved game | todo | Cho 11 Dec 20:06 |
+| Stage 2 Lead times (section 4) | done | src/engine-lead.js (E.LEAD13). Paid on order; working and costing upkeep from the ready week. Hires start by level; let go with 4 weeks' notice, now, or for cause the same week. test/theory.js lead: 235 checks. |
+| Stage 3 Theory engine T1 to T4 (sections 1, 2) | done | src/engine-theory.js (weights E.W13, registry E.THEORY, effort, three meters and the trust blend, drivers, comfort needs, the weekly tick) and src/engine-people13.js (targets, promises, reasons, asking first, news, complaints, days off, hints). T5 deferred. |
+| Stage 4 Report facts, floor, screens (section 3) | done | src/engine-report13.js: 12 facts on five lens cards, counted from event records and orders only. Floor: 4 new counts in E.FLOOR9. Screens: src/ui-people13.js plus hooks in ui-cal.js, ui-views.js, ui-v5.js, ui-v8.js, ui-v9.js, ui-hub.js. |
+| Stage 5 Bots, balance, tests, docs | done | test/theory.js: 377 checks (lead, seat, engine, report, words, docs, save, bots). test/build9.py: 94 browser checks (47 desktop, 47 phone). src/theory-registry.js and scripts/theory-doc.js write docs/THEORY-ENGINE.md. |
+| Stage 6 Gate, preview, report | see below | |
+| Admin: Play a copy, New unsaved game | done | Both open in the pitch window (/admin/pitch#run=<id>, #new=q or y or a). Neither writes anything: checked in test/build9.py (no request other than GET, the tester's run identical before and after). |
 
 Cho's answers (conflicts round, 11 Dec 2026)
 - Offline: "just make the live version work". The offline file stays exactly as it is; only the live game changes.
@@ -31,5 +31,136 @@ Rulings
 - Ruling: the seat hook covers the rule files only. The screens still say 'ceo' in 66 places: they draw what the player sees, which must not change in this build. Cost if wrong: the manager scenario has to move them, which it has to do anyway.
 - Ruling: one helper in engine-v9.js (clean) keeps its hard-coded check because it has no game state in reach; its lists never hold the player. Cost if wrong: one line in the manager scenario.
 
-Weights (final values)
-(filled in at the end)
+Rulings made during stages 2 to 5
+- Ruling: v0.13 draws its own random numbers from a side stream (E.rnd13, seeded from the game seed), not from the game's main stream. Why: the older sequence of events stays what it was for a given seed. Cost if wrong: none for play; two streams to keep in mind.
+- Ruling: what the older rules add to or take from trust in the top seat lands in fair treatment (jInter) first and spills into the other two meters only when that one is full or empty, so the blend moves by exactly what the older rule intended. Why: without the spill, trust could never rise above about 67 from 1:1s alone and the older thresholds would stop firing. Cost if wrong: fair rules and fair share drift up a little with contact; the report is not affected because it counts events.
+- Ruling: leaving risk from a low meter or a seat that does not suit the driver is applied as a level that is replaced each week, not added up week after week. Misfit risk lowered from 0.005 to 0.002 a week (the base risk is 0.002). Cost if wrong: misfits leave less often than the prompt's starting value implied.
+- Ruling: a broken promise, and bad news told by message or not told at all, are remembered for a few weeks as a higher chance of leaving (T2.sting*); explaining bad news lowers it. Why: with the prompt's starting values alone, the bots that break promises or send messages did not lose more people than the others inside 20 seeds. Cost if wrong: these two habits cost more people than the prompt's numbers alone would.
+- Ruling: for the news test both bots get one extra piece of bad news every 4 weeks. Why: a year holds about 3 pieces of bad news on its own, too few for the habit to show against chance in 20 seeds. Cost if wrong: the test proves the direction under a steady stream of bad news, not at the natural rate.
+- Ruling: mgrFollowThrough for a head is the share of their own work that landed on time last week (lastRate), as agreed; for the player's direct reports it is the player's own promise record.
+- Ruling: the names and explanations of the theories are in src/theory-registry.js, which no build list includes. The game sent to a browser carries ids, weights and lens ids only; test/theory.js words checks every string and the built bundles.
+- Ruling: a meeting the player chose (town hall, short announcement, asking the team) that is no longer on the calendar is booked again in the first free slot at the start of the day. After 2 weeks without it, the team hears the news in the corridor, or the change is dropped.
+- Ruling: a complaint answered with the wrong kind of fix stays open until its date and each fix can be tried once; then it lapses with a small morale cost. An unanswered one costs more.
+- Ruling: a new policy is an announcement and a cut benefit or an ended freedom (flexible hours, hybrid, open door) is bad news, unless the team was asked first. A fine is bad news. A resignation is softer news than a dismissal (half weight).
+- Ruling: the older test bots now answer the new requests the way their kind of player would (casual: the quickest click; sensible and builder: a short announcement, the matching fix when it is cheap, the day off given). Why: they stand for players who answer what lands on the desk. Cost if wrong: their survival figures are not like for like with v0.12.
+- Ruling: the hands-on bar is the v0.12 sensible bot (85.2%) and the delegating bar is the v0.12 builder bot (89%), each on the same 20 seeds. The delegating bot is the builder bot that asks the team before a policy change.
+- Ruling: effort in week 1 was left at 1.035 (v0.12: 1.026) instead of being tuned down, and a good head was made to count for more (rewHead 0.10 to 0.14). Why: lead times and the new requests already cost the player; with both, the main bots end where they did in v0.12. Cost if wrong: effort late in a year runs higher than in v0.12 (1.06 to 1.09 against about 1.01).
+- Ruling: S.v stays 10. An unfinished save takes the new hidden values when it is opened (E.migrate13); a finished run is never touched.
+
+Bot results (final weights, 20 seeds, 1-year Revenue game)
+| Bot | Survived | Avg end week | Resignations (20 games) | Effort at end | Tasks landed | Complaints | Fair-rules trust | Objective |
+| promise keeper | 20 of 20 | 52 | 65 | 1.098 | 2750 | 553 | 68.5 | 89.3% |
+| promise breaker | 18 of 20 | 50 | 120 | 1.017 | 2598 | 547 | 63.3 | 82.2% |
+| comfort rooms bought | 18 of 20 | 49 | 80 | 1.072 | 2579 | 484 | 62.6 | 87.5% |
+| no comfort rooms | 20 of 20 | 52 | 75 | 1.069 | 2767 | 553 | 63.3 | 90.2% |
+| explains bad news | 20 of 20 | 52 | 68 | 1.080 | 2744 | 605 | 72.6 | 88.2% |
+| message only | 19 of 20 | 51 | 125 | 1.066 | 2674 | 557 | 62.2 | 86.4% |
+| by the book | 20 of 20 | 52 | 66 | 1.073 | 2749 | 583 | 65.3 | 87.9% |
+| case by case, reasons given | 20 of 20 | 52 | 67 | 1.072 | 2720 | 583 | 65.6 | 84.3% |
+| case by case, no reasons | 20 of 20 | 52 | 73 | 1.061 | 2722 | 588 | 56.1 | 87.2% |
+| does nothing | 0 of 20 | 14 | 48 | 0.913 | 517 | 111 | 32.9 | 48.3% |
+| hands-on | 20 of 20 | 52 | 57 | 1.090 | 2765 | 548 | 68.6 | 89.8% |
+| delegating | 20 of 20 | 52 | 56 | 1.071 | 2734 | 564 | 63.7 | 89.9% |
+
+Notes on the table: the two news bots get one extra piece of bad news every 4 weeks; the two comfort bots both move office and buy Basic IT first, so the rooms are the only difference.
+Older bots, 30 seeds (v0.12 in brackets): nothing 0 (0), autopilot 6 (13), casual 23 (28), sensible 30 (30), builder 30 (28). Floors: 146 of 146 twelve-week games; 10 of 10 in the 1-year game.
+Sensible bot, 1-year Revenue game: effort week 1 1.0348, week 6 1.0431, week 12 1.0577; objective progress 87.5% (v0.12: 1.0260, 1.0179, 1.0144; 85.2%).
+
+Lead times (final)
+| What | Weeks |
+|---|---|
+| Basic IT, Meeting rooms | 1 |
+| Proper IT, CRM, HRIS, LMS, Pantry, Wellness and quiet room, Training room | 2 |
+| Full IT, Canteen | 3 |
+| Office move, first / second | 3 / 4 |
+| New branch | 4 |
+| Hire: staff / senior / manager | 1 / 1 to 3 / 2 to 4 |
+| Let go | now, or works 4 more weeks; for cause the same week |
+
+Test expectations changed, with the reason
+- test/actions.js, 8 purchase checks and 2 hire checks: an upgrade, an office move or a branch is ordered, then ready; a hire starts by level (helper ready13).
+- test/actions.js N5: the fixture picks a pair where both are active (the manager it used to pick is on notice in the new sequence).
+- test/actions.js "the rest of the pool stays for the twin seat": checked by seat, not by count, because another seat of the same kind can open in the same week.
+- test/actions.js icon checks: 7 new icons, 2 new block types.
+- test/headless.js: floors now include bad news, a peer comparison, a comfort complaint and a growth complaint (E.FLOOR9).
+- test/bots.js: the older bots answer the new requests (see the ruling above).
+- test/browser.py (the offline walkthrough) is not part of the gate: the offline file is frozen and checked by its checksum.
+
+Weights (final values; the same table is in docs/THEORY-ENGINE.md, written from the code)
+| Weight | Value |
+|---|---|
+| T1.shift.steady | 0 |
+| T1.shift.stretch | 0.1 |
+| T1.shift.hard | 0.25 |
+| T1.overload | 0.6 |
+| T1.coached | 0.1 |
+| T1.wPromise | 0.5 |
+| T1.wProc | 0.3 |
+| T1.wFollow | 0.2 |
+| T1.vFloor | 0.3 |
+| T1.vOffer | 0.5 |
+| T1.vMotivator | 0.1 |
+| T1.base | 0.7 |
+| T1.core | 0.5 |
+| T1.lo | 0.7 |
+| T1.hi | 1.2 |
+| T1.rewStart | 0.42 |
+| T1.rewDecay | 0.25 |
+| T1.rewJob | 0.06 |
+| T1.rewHead | 0.14 |
+| T1.dayOff | 0.8 |
+| T2.wDist | 0.3 |
+| T2.wProc | 0.35 |
+| T2.wInter | 0.35 |
+| T2.distK | 60 |
+| T2.distGot | 4 |
+| T2.distLo | -12 |
+| T2.distHi | 6 |
+| T2.inconsistent | -5 |
+| T2.inconsistentAppeal | -3 |
+| T2.inconsistentOthers | -2 |
+| T2.noConsult | -3 |
+| T2.consulted | 2 |
+| T2.appealOn | 2 |
+| T2.handedDown | -4 |
+| T2.explainedNo | 0 |
+| T2.flightLow | 40 |
+| T2.flightPer | 0.01 |
+| T2.explain | 5 |
+| T2.short | 1 |
+| T2.message | -4 |
+| T2.messageAff | -2 |
+| T2.stressed | -2 |
+| T2.grapevine | -4 |
+| T2.promiseKept | 2 |
+| T2.promiseBroken | -6 |
+| T2.stingFlight | 0.012 |
+| T2.stingDecay | 0.15 |
+| T2.stingBroken | 1 |
+| T2.stingMessage | 0.6 |
+| T2.stingMessageAff | 0.25 |
+| T2.stingGrapevine | 0.6 |
+| T2.stingResign | 0.5 |
+| T2.stingMax | 1.6 |
+| T2.explainRelief | 0.0015 |
+| T3.noise | 14 |
+| T3.fitE | 0.05 |
+| T3.fitV | 0.1 |
+| T3.misfitFlight | 0.002 |
+| T3.hint.one | 0.45 |
+| T3.hint.coffee | 0.3 |
+| T3.hint.coach | 0.25 |
+| T3.hint.walk | 0.1 |
+| T3.hint.meet | 0.25 |
+| T4.decay | 0.1 |
+| T4.start | 30 |
+| T4.recog | 25 |
+| T4.learn | 15 |
+| T4.promo | 40 |
+| T4.lead | 20 |
+| T4.complaint | 0.5 |
+| T4.growLow | 25 |
+| T4.growChance | 0.035 |
+| T4.fix | 45 |
+| T4.fixDecay | 0.1 |
+| T4.morale | 60 |
