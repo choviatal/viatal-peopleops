@@ -64,7 +64,7 @@
     }
     var T = { steady: 'The job as it is today.', stretch: 'A little more than today.', hard: 'A lot more than today. It lands only if their skills and their week have room for it.' };
     var tg = '<h4>Agree a target</h4><div class="rows">' + Object.keys(E.TARGET13).map(function (k) { return row('target13', k, E.TARGET13[k] + ' target' + (p.target === k ? ' (now)' : ''), T[k], 'target13'); }).join('') + '</div>';
-    var seg = '<div class="seg small" role="group" aria-label="Promise due">' + [1, 2, 3, 4].map(function (w) { return '<button data-act="pickSet" data-f="due13" data-v="' + w + '" aria-pressed="' + (due === w) + '">' + (w === 1 ? 'Next week' : 'In ' + w + ' weeks') + '</button>'; }).join('') + '</div>';
+    var seg = '<div class="seg small" role="group" aria-label="Promise due">' + [1, 2, 3, 4].map(function (w) { return '<button data-act="pickSet" data-f="due13" data-v="' + w + '" aria-pressed="' + (due === w) + '">' + (w === 1 ? 'In 1 week' : 'In ' + w + ' weeks') + '</button>'; }).join('') + '</div>';
     var open = E.openPromises13(S, p.id);
     var pr = '<h4>Make a promise</h4>' + seg + '<div class="rows">' + Object.keys(E.PROMISE13).map(function (k) {
       var has = open.some(function (x) { return x.what === k; });
