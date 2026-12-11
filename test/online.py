@@ -34,6 +34,7 @@ def run(width, height, tag):
         br = pw.chromium.launch(executable_path='/usr/bin/google-chrome', headless=True, args=['--no-sandbox'])
         def ctx():
             c = br.new_context(viewport={'width': width, 'height': height}, accept_downloads=True, is_mobile=phone, has_touch=phone)
+            c.add_init_script('window.PO_OFFICE_OFF = 1;')   # v0.12: this suite checks sign-in, saving and the admin page; the office has its own suite (test/build8.py)
             return c
         def page(c):
             pg = c.new_page(); pg.route('**/*', route)
