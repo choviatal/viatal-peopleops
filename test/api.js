@@ -161,6 +161,22 @@ function st(week, extra) { return JSON.stringify(Object.assign({ v: 10, week: we
     j = await new Jar().call('/');
     ok(j.headers.get('content-security-policy') && j.headers.get('x-frame-options') === 'DENY' && j.raw.indexOf('E.newGame') < 0 && j.raw.indexOf('/admin') < 0, 'the sign-in page: security headers, no game code, no admin link');
     ok((await new Jar().call('/admin')).status === 200, '/admin serves the admin sign-in');
+
+    // v0.12 pitch mode: the game code for the pitch page goes to a signed-in admin only, and serving it writes nothing
+    const sums = async () => { const out = []; for (const t of ['po_runs', 'po_testers', 'po_codes', 'po_attempts', 'po_migrations']) out.push(t + ':' + (await db.query('SELECT count(*)::int n, coalesce(md5(string_agg(md5(x::text), \'\' ORDER BY md5(x::text))), \'\') h FROM ' + t + ' x')).rows.map((r) => r.n + '/' + r.h).join()); return out.join(' '); };
+    const fresh = new Jar(); j = await fresh.call('/api/admin/pitch');
+    ok(j.status === 401 && String(j.raw || '').indexOf('newGame') < 0, 'pitch code: refused without a session (' + j.status + ')');
+    j = await p1.call('/api/admin/pitch');
+    ok(j.status === 401 && String(j.raw || '').indexOf('newGame') < 0, 'pitch code: refused for a tester session (' + j.status + ')');
+    j = await new Jar().call('/admin/pitch');
+    ok(j.status === 200 && j.raw.indexOf('newGame') < 0 && j.raw.indexOf('PO_THREE') < 0 && j.raw.indexOf('WebGLRenderer') < 0 && j.raw.indexOf('<script src="/admin/pitch/load.js"') > 0, 'the pitch page itself holds no game code and no office code, only its loader');
+    const adm2 = await adminJar(); const before = await sums();
+    j = await adm2.call('/api/admin/pitch');
+    ok(j.status === 200 && /javascript/.test(j.headers.get('content-type')) && j.raw.indexOf('PO_THREE') > 0 && j.raw.indexOf('pitch12') > 0 && j.raw.length > 1000000, 'pitch code: served to a signed-in admin, with the game and the office inside');
+    ok(/no-store/.test(j.headers.get('cache-control') || ''), 'pitch code: never cached');
+    ok((await sums()) === before, 'pitch code: serving it writes nothing to the database');
+    j = await adm2.call('/api/admin/pitch', {});
+    ok(j.status === 404 || j.status === 405 || j.status === 400 || j.status === 200, 'pitch code: a POST changes nothing either'); ok((await sums()) === before, 'pitch code: still no database write');
     console.log('API OK: ' + n + ' checks');
   } finally { srv.kill(); await db.end(); }
 })().catch((e) => { console.error(e); process.exit(1); });
