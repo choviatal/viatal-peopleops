@@ -211,7 +211,7 @@
   C.offer = { ic: 'door', base: 1,
     title: function (S, x) { return 'A competitor offers ' + nm(S, x.pid) + ' a job'; },
     text: function (S, x) { var p = S.people[x.pid]; return 'They have until the end of next week to answer.' + (under(S, p) ? ' They are paid ' + pct(-E.payGap(S, p)) + ' under the market.' : ''); },
-    who: function (S) { return scored(people(S).filter(act), function (p) { return (has(p, 'gogetter') ? 2 : 0) + (has(p, 'restless') ? 2 : 0) + (under(S, p) ? 2 : 0) + (p.morale < 50 ? 1 : 0); }); },
+    who: function (S) { return scored(people(S).filter(function (m13) { return act(m13, S); }), function (p) { return (has(p, 'gogetter') ? 2 : 0) + (has(p, 'restless') ? 2 : 0) + (under(S, p) ? 2 : 0) + (p.morale < 50 ? 1 : 0); }); },
     ch: [
       { id: 'counter', label: 'Counter-offer', tip: 'Ten per cent more pay, every month. They stay. The team may hear about it.', run: function (S, x, p) {
         p.salary = Math.round(p.salary * 1.1); p.flight = 0; bump(p, 'morale', 5); bump(p, 'trustCeo', 3);
@@ -226,8 +226,8 @@
   C.credit = { ic: 'trophy', base: 1,
     title: function (S, x) { return nm(S, x.pid) + ' took the credit for ' + nm(S, x.pid2) + '\'s work with a client'; },
     text: function () { return 'The client thanked the wrong person, and the team knows it.'; },
-    who: function (S) { return scored(people(S).filter(act).filter(function (p) { return matesOf(S, p).length; }), function (p) { return (has(p, 'politician') ? 2 : 0) + (has(p, 'ego') ? 2 : 0); }); },
-    pair: function (S, p) { var ms = matesOf(S, p).filter(act); ms.sort(function (a, b) { return (has(b, 'mentor') || has(b, 'dedicated') || has(b, 'krengjai') ? 1 : 0) - (has(a, 'mentor') || has(a, 'dedicated') || has(a, 'krengjai') ? 1 : 0); }); return ms[0]; },
+    who: function (S) { return scored(people(S).filter(function (m13) { return act(m13, S); }).filter(function (p) { return matesOf(S, p).length; }), function (p) { return (has(p, 'politician') ? 2 : 0) + (has(p, 'ego') ? 2 : 0); }); },
+    pair: function (S, p) { var ms = matesOf(S, p).filter(function (m13) { return act(m13, S); }); ms.sort(function (a, b) { return (has(b, 'mentor') || has(b, 'dedicated') || has(b, 'krengjai') ? 1 : 0) - (has(a, 'mentor') || has(a, 'dedicated') || has(a, 'krengjai') ? 1 : 0); }); return ms[0]; },
     ch: [
       { id: 'private', label: 'Raise it with them, in private', tip: 'It stops. They are not pleased with you.', run: function (S, x, p, q) { bump(p, 'trustCeo', -3); bump(p, 'morale', -2); bump(q, 'morale', 3); bump(q, 'trustCeo', 3); E.addTie(S, q.id, p.id, -3); return 'You speak to ' + p.name + '. ' + first(q.name) + ' hears that you did.'; } },
       { id: 'leave', label: 'Leave it', tip: 'No fuss now. ' + 'The one who did the work notices.', run: function (S, x, p, q) { bump(q, 'morale', -5); bump(q, 'trustCeo', -5); q.flight = (q.flight || 0) + .02; E.addTie(S, q.id, p.id, -8); bump(p, 'morale', 1); return 'You let it go. ' + q.name + ' noticed.'; } },
@@ -236,7 +236,7 @@
   C.family = { ic: 'home', base: .8,
     title: function (S, x) { return nm(S, x.pid) + ' needs days off for a family emergency'; },
     text: function () { return 'They ask for the rest of this week.'; },
-    who: function (S) { return scored(people(S).filter(act), function () { return 1; }); },
+    who: function (S) { return scored(people(S).filter(function (m13) { return act(m13, S); }), function () { return 1; }); },
     ch: [
       { id: 'approve', label: 'Give them the days', tip: 'Away for the rest of this week. The team covers. Loyalty for a long time.', run: function (S, x, p) { p.sick = Math.max(p.sick || 0, 1); p.offWhy = 'family'; bump(p, 'trustCeo', 6); bump(p, 'morale', 3); p.flight = Math.max(0, (p.flight || 0) - .02); bumpAll(matesOf(S, p), 'stress', 2.5); return p.name + ' is away for the rest of the week. The team covers.'; } },
       { id: 'half', label: 'Two days, then back', tip: 'Less cover needed, less goodwill.', run: function (S, x, p) { bump(p, 'trustCeo', 1); bump(p, 'morale', -1); bump(p, 'stress', 4); bumpAll(matesOf(S, p), 'stress', 1); return p.name + ' takes two days and comes back.'; } },
@@ -245,7 +245,7 @@
   C.breakdown = { ic: 'frown', base: 1.2,
     title: function (S, x) { return nm(S, x.pid) + ' broke down in a meeting'; },
     text: function (S, x) { var p = S.people[x.pid]; return 'Their week is at ' + pct(E.loadOf(S, p)) + ' of a full one.'; },
-    who: function (S) { return scored(people(S).filter(act), function (p) { var hot = p.stress > 68 || E.loadOf(S, p) > 1.12; return hot ? p.stress / 25 + (has(p, 'worrier') ? 2 : 0) + (has(p, 'dedicated') ? 1 : 0) : 0; }); },
+    who: function (S) { return scored(people(S).filter(function (m13) { return act(m13, S); }), function (p) { var hot = p.stress > 68 || E.loadOf(S, p) > 1.12; return hot ? p.stress / 25 + (has(p, 'worrier') ? 2 : 0) + (has(p, 'dedicated') ? 1 : 0) : 0; }); },
     ch: [
       { id: 'home', label: 'Send them home to rest', tip: 'Away for the rest of the week. Stress comes right down.', run: function (S, x, p) { p.sick = Math.max(p.sick || 0, 1); p.offWhy = 'rest'; bump(p, 'stress', -18); bump(p, 'trustCeo', 4); return p.name + ' goes home to rest.'; } },
       { id: 'talk', label: 'A 1:1 this week', tip: 'Takes one of your blocks. You hear what is behind it.', run: function (S, x, p) { bump(p, 'stress', -4); bump(p, 'trustCeo', 2); if (!S.backlog.some(function (y) { return y.kind === 'req1on1' && y.pid === p.id; })) E.pushBacklog(S, { kind: 'req1on1', pid: p.id, due: S.week }); E.reveal(S, p, 1); return 'A 1:1 with ' + p.name + ' is waiting for a block this week.'; } },
@@ -254,7 +254,7 @@
   C.praise = { ic: 'trophy', base: 1,
     title: function (S, x) { return 'A client praises ' + nm(S, x.pid) + ' by name'; },
     text: function () { return 'The client went out of their way to say it.'; },
-    who: function (S) { return scored(people(S).filter(act).filter(function (p) { return p.dept === 'sales' || p.dept === 'delivery'; }), function (p) { return Math.max(0, sk(p, 'cus') - 1) + (has(p, 'meticulous') ? 2 : 0) + (p.lastRate >= .95 ? 1 : 0); }); },
+    who: function (S) { return scored(people(S).filter(function (m13) { return act(m13, S); }).filter(function (p) { return p.dept === 'sales' || p.dept === 'delivery'; }), function (p) { return Math.max(0, sk(p, 'cus') - 1) + (has(p, 'meticulous') ? 2 : 0) + (p.lastRate >= .95 ? 1 : 0); }); },
     ch: [
       { id: 'public', label: 'Recognise it in front of everyone', tip: 'A big lift for them. Anyone envious minds.', run: function (S, x, p) { bump(p, 'morale', 6); bump(p, 'trustCeo', 4); matesOf(S, p).forEach(function (m) { bump(m, 'morale', has(m, 'envious') ? -3 : 1); }); if (S.depts[p.dept]) S.depts[p.dept].align = clamp(S.depts[p.dept].align + 1, 0, 100); return 'You tell the whole team what the client said about ' + p.name + '.'; } },
       { id: 'private', label: 'Thank them in private', tip: 'A smaller lift. Nobody else is involved.', run: function (S, x, p) { bump(p, 'morale', 4); bump(p, 'trustCeo', 3); return 'You thank ' + p.name + ' in private.'; } },
@@ -263,7 +263,7 @@
   C.leak = { ic: 'coins', base: .7, team: true,
     title: function (S, x) { return 'Salaries in ' + E.unit(S, x.dept).en + ' got shared in a LINE group'; },
     text: function (S, x) { var n = teamOf(S, x.dept).filter(function (p) { return under(S, p); }).length; return 'It started with ' + nm(S, x.pid) + '. ' + n + ' in the team ' + (n === 1 ? 'is' : 'are') + ' paid more than 5% under the market.'; },
-    who: function (S) { return scored(people(S).filter(act).filter(function (p) { return has(p, 'gossip'); }), function (p) { return teamOf(S, p.dept).filter(function (m) { return under(S, m); }).length; }); },
+    who: function (S) { return scored(people(S).filter(function (m13) { return act(m13, S); }).filter(function (p) { return has(p, 'gossip'); }), function (p) { return teamOf(S, p.dept).filter(function (m) { return under(S, m); }).length; }); },
     ch: [
       { id: 'explain', label: 'Explain how pay is set', tip: 'Takes the heat out. Those under the market still mind.', run: function (S, x, p) { addUnc(S, -3); teamOf(S, x.dept).forEach(function (m) { if (under(S, m)) bump(m, 'morale', -2); }); if (S.depts[x.dept]) S.depts[x.dept].align = clamp(S.depts[x.dept].align + 2, 0, 100); bump(p, 'trustCeo', -1); return 'You explain to ' + E.unit(S, x.dept).en + ' how pay is set.'; } },
       { id: 'review', label: 'Pay review for the team', tip: 'Everyone more than 5% under the market gets 5% more, every month.', run: function (S, x, p) { var n = 0; teamOf(S, x.dept).forEach(function (m) { if (under(S, m)) { m.salary = Math.round(m.salary * 1.05); bump(m, 'morale', 5); m.flight = Math.max(0, (m.flight || 0) - .02); n++; } else bump(m, 'morale', 1); }); addUnc(S, -2); return n + ' in ' + E.unit(S, x.dept).en + ' get 5% more pay.'; } },
@@ -272,7 +272,7 @@
   C.hidden = { ic: 'warn', base: 1,
     title: function (S, x) { return nm(S, x.pid) + ' hid a mistake from a client'; },
     text: function () { return 'You found out first. The client has not, yet.'; },
-    who: function (S) { return scored(people(S).filter(act), function (p) { return (has(p, 'krengjai') ? 2 : 0) + (has(p, 'worrier') ? 2 : 0) + (has(p, 'slacker') ? 2 : 0); }); },
+    who: function (S) { return scored(people(S).filter(function (m13) { return act(m13, S); }), function (p) { return (has(p, 'krengjai') ? 2 : 0) + (has(p, 'worrier') ? 2 : 0) + (has(p, 'slacker') ? 2 : 0); }); },
     ch: [
       { id: 'own', label: 'Own it with the client yourself', tip: 'A small knock now, no surprise later.', run: function (S, x, p) { S.meters.sat = clamp(S.meters.sat - 2, 0, 100); bump(p, 'morale', -2); bump(p, 'trustCeo', 2); return 'You call the client and own the mistake.'; } },
       { id: 'coach', label: 'Coach them to fix it', tip: 'They learn from it. The client may still find out.', run: function (S, x, p) { bump(p, 'trustCeo', 3); var out = clientHears(S, .45, 6); return 'You coach ' + p.name + ' through the fix.' + (out ? ' The client found out anyway.' : ''); } },
@@ -281,7 +281,7 @@
   C.side = { ic: 'sidejob', base: .8,
     title: function (S, x) { return nm(S, x.pid) + ' freelances for a client\'s competitor'; },
     text: function () { return 'Evenings and weekends, they say.'; },
-    who: function (S) { return scored(people(S).filter(act), function (p) { return (has(p, 'restless') ? 2 : 0) + (under(S, p) ? 2 : 0) + (has(p, 'gogetter') ? 1 : 0); }); },
+    who: function (S) { return scored(people(S).filter(function (m13) { return act(m13, S); }), function (p) { return (has(p, 'restless') ? 2 : 0) + (under(S, p) ? 2 : 0) + (has(p, 'gogetter') ? 1 : 0); }); },
     ch: [
       { id: 'talk', label: 'Talk to them', tip: 'Most stop. Some do not.', run: function (S, x, p) { if (rnd(S) < .55 + p.trustCeo / 250) { bump(p, 'trustCeo', -1); return p.name + ' agrees to stop.'; } p.flight = (p.flight || 0) + .05; S.meters.compliance = clamp(S.meters.compliance + 2, 0, 100); return p.name + ' says they will stop. You doubt it.'; } },
       { id: 'warn', label: 'Formal warning', tip: 'It stops. They resent it.', run: function (S, x, p) { bump(p, 'morale', -6); bump(p, 'trustCeo', -5); p.flight = (p.flight || 0) + .04; S.meters.compliance = clamp(S.meters.compliance - 2, 0, 100); return p.name + ' gets a formal warning and stops.'; } },
@@ -290,7 +290,7 @@
   C.tone = { ic: 'chat', base: 1, team: true,
     title: function (S, x) { return E.unit(S, x.dept).en + ' complains about ' + nm(S, x.pid) + '\'s tone'; },
     text: function (S, x) { return (S.people[x.pid] && has(S.people[x.pid], 'hothead') ? 'Raised voices, twice this week.' : 'Talked down to in meetings.') + ' They came to you, not to the manager.'; },
-    who: function (S) { return scored(people(S).filter(act).filter(function (p) { var q = posOf(S, p); return q && q.isMgr && E.reportsOf(S, q.id).map(function (id) { return holder(S, id); }).filter(working).length >= 2; }), function (p) { return (has(p, 'hothead') ? 3 : 0) + (has(p, 'ego') ? 2 : 0); }); },
+    who: function (S) { return scored(people(S).filter(function (m13) { return act(m13, S); }).filter(function (p) { var q = posOf(S, p); return q && q.isMgr && E.reportsOf(S, q.id).map(function (id) { return holder(S, id); }).filter(working).length >= 2; }), function (p) { return (has(p, 'hothead') ? 3 : 0) + (has(p, 'ego') ? 2 : 0); }); },
     team: function (S, p) { return E.reportsOf(S, posOf(S, p).id).map(function (id) { return holder(S, id); }).filter(working); },
     ch: [
       { id: 'mediate', label: 'Sit down with them all', tip: 'Takes a block of yours this week. Clears the air.', run: function (S, x, p) { var t = C.tone.team(S, p); bumpAll(t, 'morale', 2); t.forEach(function (m) { E.addTie(S, m.id, p.id, 3); }); bump(p, 'trustCeo', -1); if (!S.backlog.some(function (y) { return y.kind === 'req1on1' && y.pid === p.id; })) E.pushBacklog(S, { kind: 'req1on1', pid: p.id, due: S.week }); return 'A sit-down with ' + p.name + ' and the team is waiting for a block this week.'; } },
@@ -433,7 +433,7 @@
     var x = S.backlog.filter(function (y) { return y.id === id; })[0]; if (!x || x.what !== 'train') return { err: 'That request is closed' };
     S.backlog.splice(S.backlog.indexOf(x), 1);
     var p = S.people[x.pid]; if (!act(p, S)) return { ok: true, msg: '' };
-    var c = E.COURSE[x.how], who = x.team ? (x.pids || []).map(function (id) { return S.people[id]; }).filter(act) : [p], msg;
+    var c = E.COURSE[x.how], who = x.team ? (x.pids || []).map(function (id) { return S.people[id]; }).filter(function (m13) { return act(m13, S); }) : [p], msg;
     if (ans === 'approve') {
       spend(S, c.cost * who.length);
       who.forEach(function (m) { m.trainWk = S.week + 1; m.trainHrs = c.hrs; m.trainSkill = x.skill; m.trainXp = c.xp; bump(m, 'morale', 4); bump(m, 'trustCeo', 3); m.flight = Math.max(0, (m.flight || 0) - .02); });

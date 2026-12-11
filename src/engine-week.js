@@ -71,6 +71,8 @@
       case 'grieve': return { type: 'org', label: 'Investigate complaint', sub: n(b.pid) + ' about ' + n(b.pid2) };
       case 'union': return { type: 'org', label: 'Union talks', sub: 'Strike notice' };
       case 'townhall': return { type: 'org', label: 'Town hall', sub: 'Double block' };
+      case 'announce13': return { type: 'org', label: 'Short announcement', sub: 'Whole team' };
+      case 'consult13': var q13 = S.th13 ? (S.th13.polQ || []).filter(function (x) { return x.id === b.q; })[0] : null; return { type: 'org', label: 'Ask the team: ' + (q13 ? q13.label : 'a change'), sub: 'Before a change' };
       case 'embed': return { type: 'org', label: 'Write into policy: ' + D.SKILL[b.skill].practice.en, sub: s(b.skill) };
       case 'prep': return { type: 'event', label: 'Prepare for event', sub: 'Better odds' };
       case 'cont': var hb0 = S.cal[b.of], d0 = hb0 ? E.describeBlock(S, hb0) : { type: 'free', label: '' }; return { type: d0.type, label: d0.label, sub: 'second half', cont: true };
@@ -548,7 +550,11 @@
           people(S).forEach(function (m) { if (rnd(S) < .5) E.sawLoad(S, m); });
           log(S, 'good', 'Town hall held: people know where the company is going. Uncertainty drops.');
           E.talk(S, { all: true, via: 'the town hall' });
+          if (E.block13) E.block13(S, b);          /* v0.13: news waiting to be explained is explained here */
         }
+        break;
+      case 'announce13': case 'consult13':        /* v0.13: a short announcement; asking the team before a change */
+        if (E.block13) E.block13(S, b);
         break;
       case 'coffee':
         var grp = (b.pids || []).map(function (id) { return S.people[id]; }).filter(working);

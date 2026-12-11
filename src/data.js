@@ -336,7 +336,9 @@
     { id: 'overtime', en: 'Overtime limit', th: 'จำกัดการทำงานล่วงเวลา', plus: 'Overload causes much less stress.', minus: 'Overloaded people fail more tasks: the work does not fit in the hours.',
       set: { label: 'How strict', def: 1, opts: [{ v: 1, en: 'Loose' }, { v: 2, en: 'Tight' }] } },
     { id: 'approvals', en: 'Approval rules', th: 'กฎการอนุมัติ', plus: 'Fewer cash leaks.', minus: 'Everything takes longer, morale dips (less autonomy).',
-      set: { label: 'How strict', def: 1, opts: [{ v: 1, en: 'Loose' }, { v: 2, en: 'Tight' }] } }
+      set: { label: 'How strict', def: 1, opts: [{ v: 1, en: 'Loose' }, { v: 2, en: 'Tight' }] } },
+    /* v0.13: a second look at a decision. Fair rules hold up better when a case goes differently from the last one. */
+    { id: 'appeal', en: 'Appeal process', th: 'กระบวนการอุทธรณ์', plus: 'Anyone can ask for a second look at a decision. People trust the rules more.', minus: 'Counts as one of your policies.' }
   ];
   D.POLICY = {};
   D.POLICIES.forEach(function (p) { D.POLICY[p.id] = p; });
@@ -494,7 +496,7 @@
   /* one icon per kind of action: the calendar, the booking list and the activity log all use the same one */
   D.BLOCK_IC = { own: 'brief', learn: 'learn', train: 'dumbbell', one: 'one', walk: 'walk', recog: 'recog', coach: 'coach', review: 'review', promo: 'promo', probation: 'hourglass',
     interview: 'mic', pay: 'money', retain: 'door', mediate: 'scale', grieve: 'shield', union: 'union', townhall: 'mega', embed: 'pen', prep: 'clock', coffee: 'coffee', diag: 'search',
-    mand: 'lock', visit: 'pin', rollout: 'rocket', event: 'flag', relax: 'smile', fix: 'wrench', paycheck: 'stamp', heads: 'chat' };
+    mand: 'lock', visit: 'pin', rollout: 'rocket', event: 'flag', relax: 'smile', fix: 'wrench', paycheck: 'stamp', heads: 'chat', announce13: 'announce13', consult13: 'ask13' };
   /* lines that do not come from one of your blocks get their sign from what they are about: the same icon that action has elsewhere */
   D.LOG_RULES = [[/coach/i, 'coach'], [/1:1/, 'one'], [/recogni/i, 'recog'], [/promot/i, 'promo'], [/review/i, 'review'], [/interview/i, 'mic'], [/candidate|joins as/i, 'userplus'], [/resign|has left|release|retention/i, 'door'],
     [/raise|pay talk|pay question|about pay|payroll|paid/i, 'money'], [/conflict|friction|mediat|blew up/i, 'scale'], [/complaint|penalty|inspection|compliance/i, 'shield'], [/strike|union/i, 'union'],
