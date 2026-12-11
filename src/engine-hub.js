@@ -145,7 +145,7 @@
   };
   function share(S, l) { var all = people(S).length; return all ? locPeople(S, l).length / all : 0; }
   E.applyMand = function (S, b) {
-    var key = b.id + ':' + b.loc, l = b.loc || 'hq', here = locPeople(S, l), c = S.people.ceo, comF = (.7 + .1 * E.sk(c, 'com')) * (c.stress > 75 ? .85 : 1);
+    var key = b.id + ':' + b.loc, l = b.loc || 'hq', here = locPeople(S, l), c = E.me(S), comF = (.7 + .1 * E.sk(c, 'com')) * (c.stress > 75 ? .85 : 1);
     S.wk.mand[key] = (S.wk.mand[key] || 0) + 1;
     var n = S.wk.mand[key], where = l === 'hq' ? '' : ' at ' + E.locName(S, l);
     switch (b.id) {
@@ -170,14 +170,14 @@
         break;
       case 'checkins':
         if (n === 1) {
-          here.forEach(function (p) { if (E.mgrOf(S, p).id === 'ceo') { p.trustCeo = clamp(p.trustCeo + 3, 0, 100); p.morale = clamp(p.morale + 1.5, 0, 100); p.observed = true; } });
+          here.forEach(function (p) { if (E.isMe(S, E.mgrOf(S, p))) { p.trustCeo = clamp(p.trustCeo + 3, 0, 100); p.morale = clamp(p.morale + 1.5, 0, 100); p.observed = true; } });
           unitOrder(S).forEach(function (d) { if (locOfUnit(S, d) === l) S.depts[d].align = clamp(S.depts[d].align + 1.5, 0, 100); });
           log(S, 'people', 'Performance check-ins held with your direct reports' + where + '. The review period is open: reviews and promotions raise no eyebrows now.');
-          here.forEach(function (p) { if (E.mgrOf(S, p).id === 'ceo') E.sawLoad(S, p); }); E.talk(S, { all: true, via: 'the check-ins' });
+          here.forEach(function (p) { if (E.isMe(S, E.mgrOf(S, p))) E.sawLoad(S, p); }); E.talk(S, { all: true, via: 'the check-ins' });
         }
         break;
       case 'skip':
-        var pool = people(S).filter(function (p) { return working(p) && E.mgrOf(S, p).id !== 'ceo'; });
+        var pool = people(S).filter(function (p) { return working(p) && !E.isMe(S, E.mgrOf(S, p)); });
         if (pool.length) {
           var p2 = pool[Math.floor(rnd(S) * pool.length)], out2 = E.reveal(S, p2, 1);
           p2.trustCeo = clamp(p2.trustCeo + 5, 0, 100); p2.k = clamp(p2.k + .12, 0, 1); p2.observed = true;
@@ -297,7 +297,7 @@
 
   /* ---------- how a person takes being moved: it depends on who they are and whom they leave ---------- */
   E.moveMood = function (S, p, o) {
-    if (!working(p) || p.id === 'ceo') return null;
+    if (!working(p) || E.isMe(S, p)) return null;
     var m = 0, st = 0, why = [];
     if (has(p, 'stickler')) { m -= 4; why.push('dislikes change'); }
     if (has(p, 'worrier')) { m -= 3; st += 5; why.push('worries what it means'); }
@@ -305,11 +305,11 @@
     if (has(p, 'gogetter')) m += 2;
     if (has(p, 'private')) m -= 1;
     if (!has(p, 'easygoing') && !has(p, 'calm') && !has(p, 'restless')) m -= 1;
-    if (o.oldMgr && o.oldMgr.id !== 'ceo' && o.newMgr && o.oldMgr.id !== o.newMgr.id) {
+    if (o.oldMgr && !E.isMe(S, o.oldMgr) && o.newMgr && o.oldMgr.id !== o.newMgr.id) {
       var t0 = tie(S, p.id, o.oldMgr.id);
       if (t0 > 20) { m -= 3; why.push('was close to ' + o.oldMgr.name); } else if (t0 < -20) { m += 3; why.push('is glad to leave ' + o.oldMgr.name); }
     }
-    if (o.newMgr && o.newMgr.id !== 'ceo' && (!o.oldMgr || o.oldMgr.id !== o.newMgr.id)) {
+    if (o.newMgr && !E.isMe(S, o.newMgr) && (!o.oldMgr || o.oldMgr.id !== o.newMgr.id)) {
       var t1 = tie(S, p.id, o.newMgr.id);
       if (t1 > 20) { m += 3; why.push('gets on with ' + o.newMgr.name); } else if (t1 < -20) { m -= 5; st += 4; why.push('does not get on with ' + o.newMgr.name); }
     }
@@ -337,7 +337,7 @@
     if (has(p, 'stickler') && p.seen.indexOf('stickler') >= 0) bits.push('dislikes change');
     if (has(p, 'worrier') && p.seen.indexOf('worrier') >= 0) bits.push('will worry');
     if (has(p, 'restless') && p.seen.indexOf('restless') >= 0) bits.push('likes change');
-    if (newMgr && newMgr.id !== 'ceo' && p.k >= .4) { var t = tie(S, p.id, newMgr.id); if (t > 20) bits.push('gets on with ' + newMgr.name); if (t < -20) bits.push('clashes with ' + newMgr.name); }
+    if (newMgr && !E.isMe(S, newMgr) && p.k >= .4) { var t = tie(S, p.id, newMgr.id); if (t > 20) bits.push('gets on with ' + newMgr.name); if (t < -20) bits.push('clashes with ' + newMgr.name); }
     return bits.join(', ');
   };
 

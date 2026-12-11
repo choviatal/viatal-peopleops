@@ -7,7 +7,7 @@
   var E = root.PO || require('./engine-core.js');
   var clamp = E.clamp, rnd = E.rnd, log = E.log, has = E.has, sk = E.sk, working = E.working, people = E.people, money = E.money;
   var posOf = E.posOf, mgrOf = E.mgrOf, deptMembers = E.deptMembers, addUnc = E.addUnc, locOf = E.locOf;
-  function ceo(S) { return S.people.ceo; }
+  function ceo(S) { return E.me(S); }
   function bump(p, k, v) { p[k] = clamp(p[k] + v, 0, 100); }
   function first(n) { return String(n).split(' ')[0]; }
 
@@ -99,7 +99,7 @@
   E.ORDER_KINDS = ORDER_WORD;
   E.canOrder = function (S, kind, pid) {
     var p = S.people[pid]; if (!p || !working(p)) return { err: 'That person is not around' };
-    var m = mgrOf(S, p); if (!m || m.id === 'ceo') return { err: p.name + ' reports to you: this one is yours to do' };
+    var m = mgrOf(S, p); if (!m || E.isMe(S, m)) return { err: p.name + ' reports to you: this one is yours to do' };
     if (!working(m)) return { err: m.name + ' is not around this week' };
     if ((S.orders || []).some(function (o) { return o.mgr === m.id && o.week === S.week; })) return { err: 'One order per manager a week: ' + m.name + ' already has one' };
     return { ok: true, mgr: m };

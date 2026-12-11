@@ -25,7 +25,7 @@
     if (meta) for (k in meta) e[k] = meta[k];
     if (S.ctx) { if (!e.ic && S.ctx.ic) e.ic = S.ctx.ic; if (!e.pid && S.ctx.pid) e.pid = S.ctx.pid; }
     /* who and which team a line is about, so a 1:1 can pick it up and a problem can be handed to someone */
-    if (!e.pid && type !== 'money') { for (k in S.people) { var pp = S.people[k]; if (k !== 'ceo' && pp.name && e.x.indexOf(pp.name) >= 0) { if (!e.pid) e.pid = k; else if (!e.pid2 && k !== e.pid) { e.pid2 = k; break; } } } }
+    if (!e.pid && type !== 'money') { for (k in S.people) { var pp = S.people[k]; if (!E.isMe(S, k) && pp.name && e.x.indexOf(pp.name) >= 0) { if (!e.pid) e.pid = k; else if (!e.pid2 && k !== e.pid) { e.pid2 = k; break; } } } }
     if (type === 'bad' && NOFIX.test(e.x)) e.nofix = 1;
     if (!e.ic) { for (var ri0 = 0; ri0 < D.LOG_RULES.length; ri0++) if (D.LOG_RULES[ri0][0].test(e.x)) { e.ic = D.LOG_RULES[ri0][1]; break; } }
     if (!e.ic) e.ic = D.LOG_IC[type] || 'info';
@@ -39,14 +39,14 @@
   function has(p, tr) { return p.traits.indexOf(tr) >= 0; }
   function active(p) { return p && p.status !== 'gone'; }
   function working(p) { return p && p.status !== 'gone' && !(p.sick > 0); }
-  function people(S) { var out = []; for (var k in S.people) if (active(S.people[k]) && k !== 'ceo') out.push(S.people[k]); return out; }
+  function people(S) { var out = []; for (var k in S.people) if (active(S.people[k]) && !E.isMe(S, k)) out.push(S.people[k]); return out; }
   function posOf(S, p) { return p.pos ? S.pos[p.pos] : null; }
   function holder(S, posId) { var q = S.pos[posId]; return q && q.holder ? S.people[q.holder] : null; }
   function mgrOf(S, p) {
-    var q = posOf(S, p); if (!q) return S.people.ceo;
+    var q = posOf(S, p); if (!q) return E.me(S);
     var m = q.mgr, guard = 0;
     while (m && guard++ < 12) { var h = holder(S, m); if (h && active(h)) return h; m = S.pos[m] ? S.pos[m].mgr : null; }
-    return S.people.ceo;
+    return E.me(S);
   }
   function reportsOf(S, posId) { return S.order.filter(function (id) { return S.pos[id] && S.pos[id].mgr === posId; }); }
   function deptMembers(S, dept) { return people(S).filter(function (p) { return p.dept === dept; }); }
@@ -54,7 +54,7 @@
     for (var i = 0; i < S.order.length; i++) { var q = S.pos[S.order[i]]; if (q.dept === dept && q.isMgr && q.mgr === 'ceo') return q; }
     return null;
   }
-  function directReports(S) { return people(S).filter(function (p) { return mgrOf(S, p).id === 'ceo'; }); }
+  function directReports(S) { return people(S).filter(function (p) { return E.isMe(S, mgrOf(S, p)); }); }
 
   /* ---------- units and locations: a unit is a department or a branch; a location is head office or a branch ---------- */
   function unitOrder(S) { return S.branch ? D.DEPT_ORDER.concat([S.branch.id]) : D.DEPT_ORDER.slice(); }
@@ -271,14 +271,14 @@
     return 1 + w * (.3 * coh * dir + .05 * (coh - .5) * 2);
   }
   function mgrEff(S, m) {
-    if (m.id === 'ceo') return ceoEff(S);
+    if (E.isMe(S, m)) return ceoEff(S);
     var e = .25 * sk(m, 'led') / 5 + .25 * sk(m, 'coa') / 5 + .2 * sk(m, 'com') / 5 + .15 * sk(m, 'int') / 5 + .15 * (m.d.a + m.d.s) / 200;
     if (has(m, 'ego')) e -= .05; if (has(m, 'mentor')) e += .08; if (has(m, 'calm')) e += .04; if (has(m, 'hothead')) e -= .08;
     if (m.stress > 75) e *= .85; if (m.ramp > 0) e *= .8; if (m.leadFail) e *= .8;
     return clamp(e, 0, 1);
   }
   function ceoEff(S) {
-    var c = S.people.ceo;
+    var c = E.me(S);
     var e = .3 * sk(c, 'led') / 5 + .25 * sk(c, 'coa') / 5 + .2 * sk(c, 'com') / 5 + .25 * sk(c, 'int') / 5;
     e = e * .8 + .2 * S.meters.rhythm / 100;
     if (c.stress > 75) e *= .85;
@@ -286,7 +286,7 @@
   }
   function mgrMult(S, p) {
     var m = mgrOf(S, p), eff;
-    if (m.id === 'ceo') eff = .5 * ceoEff(S) + .5 * p.trustCeo / 100;
+    if (E.isMe(S, m)) eff = .5 * ceoEff(S) + .5 * p.trustCeo / 100;
     else eff = .6 * mgrEff(S, m) + .4 * p.trustMgr / 100;
     return .86 + .28 * eff;
   }
@@ -333,7 +333,7 @@
     if (p.ramp > 0) add('Still new in the seat', -.12);
     if (q.holder !== p.id) {
       add('Not their own seat\'s task', -.05);
-      if (p.dept !== q.dept) { add('Outside their own team', -.03); var sm = holder(S, q.mgr); if (sm && sm.id !== p.id && sm.id !== 'ceo') add('Relationship with ' + sm.name, tie(S, p.id, sm.id) / 100 * .06); }
+      if (p.dept !== q.dept) { add('Outside their own team', -.03); var sm = holder(S, q.mgr); if (sm && sm.id !== p.id && !E.isMe(S, sm)) add('Relationship with ' + sm.name, tie(S, p.id, sm.id) / 100 * .06); }
     }
     var mates = sharers(S, q, t).filter(function (id) { return id !== p.id && working(S.people[id]); });
     if (mates.length) {
@@ -369,7 +369,7 @@
     var s = clamp(.12 + .17 * sk(p, skill), 0, 1);
     s *= 1 - Math.max(0, p.stress - 65) / 120;
     if (p.ramp > 0) s *= .85;
-    if (p.id !== 'ceo') { if (has(p, 'gogetter')) s += .05; if (has(p, 'ego')) s += .04; if (has(p, 'worrier')) s -= .03; }
+    if (!E.isMe(S, p)) { if (has(p, 'gogetter')) s += .05; if (has(p, 'ego')) s += .04; if (has(p, 'worrier')) s -= .03; }
     return clamp(s, .02, 1);
   }
   function combine(type, arr) {
@@ -380,8 +380,8 @@
   }
   function eventCast(S, item) {
     var ev = item.def || D.EVENT[item.ev], cast = [], seenPos = {};
-    var lead = item.mode === 'delegate' && item.delegate && working(S.people[item.delegate]) ? S.people[item.delegate] : S.people.ceo;
-    cast.push({ p: lead, role: lead.id === 'ceo' ? 'You' : 'Sent in your place' });
+    var lead = item.mode === 'delegate' && item.delegate && working(S.people[item.delegate]) ? S.people[item.delegate] : E.me(S);
+    cast.push({ p: lead, role: E.isMe(S, lead) ? 'You' : 'Sent in your place' });
     (ev.team || []).forEach(function (tpl) {
       for (var i = 0; i < S.order.length; i++) {
         var q = S.pos[S.order[i]]; if (q.tpl !== tpl || seenPos[q.id]) continue;
@@ -404,10 +404,10 @@
     add('Practice: ' + D.SKILL[ev.skill].practice.en, tierBonus(S, ev.skill, .06, .09));
     if (item.mode === 'delegate') { add('You are not in the room', -.04); add('Delegation Framework', tierBonus(S, 'led', .06, .09)); }
     var ts = 0, tn = 0;
-    for (var i = 0; i < cast.length; i++) for (var j = i + 1; j < cast.length; j++) if (cast[i].p && cast[j].p && cast[i].p.id !== 'ceo' && cast[j].p.id !== 'ceo') { ts += tie(S, cast[i].p.id, cast[j].p.id); tn++; }
+    for (var i = 0; i < cast.length; i++) for (var j = i + 1; j < cast.length; j++) if (cast[i].p && cast[j].p && !E.isMe(S, cast[i].p) && !E.isMe(S, cast[j].p)) { ts += tie(S, cast[i].p.id, cast[j].p.id); tn++; }
     if (tn) add('How the people involved get on', ts / tn / 100 * .1);
     var lead = cast[0].p;
-    if (lead.id === 'ceo') { var tr = 0, n2 = 0; cast.forEach(function (c) { if (c.p && c.p.id !== 'ceo') { tr += c.p.trustCeo; n2++; } }); if (n2) add('Their trust in you', (tr / n2 - 50) / 100 * .12); }
+    if (E.isMe(S, lead)) { var tr = 0, n2 = 0; cast.forEach(function (c) { if (c.p && !E.isMe(S, c.p)) { tr += c.p.trustCeo; n2++; } }); if (n2) add('Their trust in you', (tr / n2 - 50) / 100 * .12); }
     if (item.scale != null) add('Talks held so far', -(1 - item.scale) * .5);
     var ofx = S.ownFx || {}, grp = { cus: 'clients', neg: 'clients', sel: 'clients', fin: 'bank', acc: 'bank' }[ev.skill];
     if (grp === 'clients' && ofx.clients) add('Your key client work last week', .04 * ofx.clients);
@@ -418,7 +418,7 @@
       var alt = scores.slice(); alt[i] = .63;
       return { pid: c.p ? c.p.id : null, name: c.p ? c.p.name : 'Vacant seat', role: c.role, lvl: c.p ? sk(c.p, ev.skill) : 0, delta: odds - oddsWith(alt), vacant: !c.p };
     });
-    var kSum = 0, kn = 0; cast.forEach(function (c) { if (c.p && c.p.id !== 'ceo') { kSum += c.p.k; kn++; } });
+    var kSum = 0, kn = 0; cast.forEach(function (c) { if (c.p && !E.isMe(S, c.p)) { kSum += c.p.k; kn++; } });
     var width = .02 + .22 * (1 - (kn ? kSum / kn : 1)) * (tierOf(S, 'ana') >= 2 ? .45 : 1);
     var u = item.noise == null ? .5 : item.noise;
     return { odds: odds, lo: clamp(odds - width * (.4 + .6 * u), .01, .99), hi: clamp(odds + width * (.4 + .6 * (1 - u)), .01, .99), parts: parts, notes: notes, type: ev.type, skill: ev.skill };
@@ -530,7 +530,7 @@
     for (var k in cs) ceo.skills[k] = { l: cs[k], xp: 0 };
     S.people.ceo = ceo;
     S.pos.ceo = { id: 'ceo', tpl: 'ceo', title: D.POS.ceo.title, th: D.POS.ceo.th, dept: 'exec', lvl: 6, mgr: null, isMgr: true, holder: 'ceo', tasks: [] };
-    S.order.push('ceo');
+    S.order.push('ceo'); S.playerSeat = 'ceo';
     D.START_ORG.forEach(function (row) { makePosition(S, row[0], row[1], row[2]); });
     D.START_ORG.forEach(function (row) {
       if (D.START_VACANT[row[0]]) return;
@@ -564,6 +564,15 @@
   E.reportsOf = reportsOf; E.deptMembers = deptMembers; E.headPos = headPos; E.directReports = directReports;
   E.makePerson = makePerson; E.makePosition = makePosition; E.seat = seat; E.findTask = findTask; E.sharers = sharers; E.doerOf = doerOf; E.contactOf = contactOf;
   E.loadOf = loadOf; E.hourMult = hourMult; E.enablerFor = enablerFor; E.tierOf = tierOf; E.tierBonus = tierBonus;
+  /* ---------- the player is a seat (v0.13) ----------
+     Until v0.12 the rules said 'ceo' wherever they meant "the player". The player now holds S.playerSeat. In this build that is always the CEO seat,
+     so nothing a player sees changes; a later scenario can put the player in a manager's seat without a rewrite.
+     meId: the person in the player's seat. me: their record. isMe: is this person (or id) the player. */
+  function meId(S) { if (E.SEAT_FIXED) return 'ceo';   /* test switch: the old hard-coded answer, to prove the hook changes nothing */
+    var q = S.pos && S.pos[S.playerSeat || 'ceo']; return (q && q.holder) || 'ceo'; }
+  function me(S) { return S.people[meId(S)]; }
+  function isMe(S, x) { return (x && typeof x === 'object' ? x.id : x) === meId(S); }
+  E.meId = meId; E.me = me; E.isMe = isMe;
   E.deptCoh = deptCoh; E.deptAlign = deptAlign; E.teamMult = teamMult; E.mgrEff = mgrEff; E.ceoEff = ceoEff; E.mgrMult = mgrMult; E.effortMult = effortMult;
   E.taskOdds = taskOdds; E.taskQuality = taskQuality; E.momentScore = momentScore; E.eventCast = eventCast; E.eventOdds = eventOdds;
   E.reveal = reveal; E.revealText = revealText; E.knows = knows; E.shownStress = shownStress; E.payGap = payGap; E.addUnc = addUnc; E.applyFx = applyFx; E.fxText = fxText;

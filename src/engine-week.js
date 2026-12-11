@@ -9,7 +9,7 @@
   var pol = E.pol, upg = E.up, ben = E.ben, locOf = E.locOf, locOfUnit = E.locOfUnit, loc = E.loc, locPeople = E.locPeople, unitOrder = E.unitOrder;
 
   function copy(o) { return o ? JSON.parse(JSON.stringify(o)) : null; }
-  function ceo(S) { return S.people.ceo; }
+  function ceo(S) { return E.me(S); }
   function ceoFactor(S, skill) { var c = ceo(S); return (.7 + .1 * sk(c, skill)) * (c.stress > 75 ? .85 : 1); }
   function xpNeed(l) { return 60 + 40 * l; }
   function addXp(S, p, skill, x) {
@@ -190,7 +190,7 @@
       });
       o = E.eventOdds(S, item);
       var r = rnd(S); out = r < o.odds ? 'win' : r < o.odds + .22 ? 'part' : 'lose'; fx = ev[out];
-      E.eventCast(S, item).forEach(function (c) { if (c.p && c.p.id !== 'ceo') c.p.k = clamp(c.p.k + .1, 0, 1); });
+      E.eventCast(S, item).forEach(function (c) { if (c.p && !E.isMe(S, c.p)) c.p.k = clamp(c.p.k + .1, 0, 1); });
       (item.extra || []).forEach(function (id) { var x = S.people[id]; if (!working(x)) return; addXp(S, x, ev.skill, 10 * x.potential); x.trustCeo = clamp(x.trustCeo + 2, 0, 100); if (out === 'win') x.morale = clamp(x.morale + 1.5, 0, 100); });
     }
     E.applyFx(S, fx);
@@ -337,7 +337,7 @@
   }
   /* you met someone over their manager's head: some managers mind */
   function skipUpset(S, p) {
-    var m = mgrOf(S, p); if (m.id === 'ceo' || !working(m) || m.skipWeek === S.week) return '';
+    var m = mgrOf(S, p); if (E.isMe(S, m) || !working(m) || m.skipWeek === S.week) return '';
     if (m.toldWeek === S.week) return '';
     var soft = tierOf(S, 'int') >= 2 ? .5 : 1, t = 0, mo = 0, st = 0, why = '';
     if (has(m, 'ego')) { t = -4; mo = -2; why = 'ego'; }
@@ -351,7 +351,7 @@
     if (why && m.seen.indexOf(why) < 0 && rnd(S) < .4) m.seen.push(why);
     return m.name + (why && m.seen.indexOf(why) >= 0 ? ' (' + D.TRAIT[why].en + ')' : '') + ' noticed you went over their head to see ' + p.name + (st ? ', and worries what it means.' : ', and did not like it.');
   }
-  E.skipRisk = function (S, p) { var m = mgrOf(S, p); return m.id !== 'ceo' && working(m) ? m : null; };
+  E.skipRisk = function (S, p) { var m = mgrOf(S, p); return !E.isMe(S, m) && working(m) ? m : null; };
   /* every log line written while a block plays out carries that block's icon and person */
   function applyBlock(S, b, i) { S.ctx = { ic: D.BLOCK_IC[b.t] || null, pid: b.pid || null }; try { applyBlock0(S, b, i); } finally { S.ctx = null; } }
   function applyBlock0(S, b, i) {
@@ -401,7 +401,7 @@
         if (!working(p)) { wasted(S, '1:1 partner unavailable'); break; }
         var remote = locOf(S, p) !== 'hq' && !(S.wk.visit > 0);
         var mult = (tierOf(S, 'int') >= 2 ? 1.3 : 1) * (has(p, 'ego') ? .7 : 1) * (has(p, 'private') ? .85 : 1) * ceoFactor(S, 'int') / .9 * (remote ? .75 : 1);
-        var wm = b.skip === 'with' ? mgrOf(S, p) : null; if (wm && (wm.id === 'ceo' || !working(wm))) wm = null; if (wm) mult *= .6;
+        var wm = b.skip === 'with' ? mgrOf(S, p) : null; if (wm && (E.isMe(S, wm) || !working(wm))) wm = null; if (wm) mult *= .6;
         p.trustCeo = clamp(p.trustCeo + 6 * mult, 0, 100); p.morale = clamp(p.morale + 2, 0, 100); p.k = clamp(p.k + .15, 0, 1); p.observed = true; signal(S, p.dept); p.lastOne = S.week;
         msg = '1:1 with ' + p.name + (remote ? ' by video call.' : '.');
         if (rnd(S) < (tierOf(S, 'int') >= 2 ? .85 : .6) * (wm ? .25 : 1)) { out = reveal(S, p, 1); if (out.length) msg += ' You learn: ' + revealText(p, out) + '.'; }
@@ -806,7 +806,7 @@
     E.locIds(S).forEach(function (l) { bureauAt[l] = Math.max(0, E.policyCount(S, l) - D.FREE_POLICIES); crowdAt[l] = Math.min(3, E.crowding(S, l)); });
     var notices = 0, visited = S.branch && S.week - (S.branch.lastVisit || -9) <= (S.branch.far ? 3 : 4);
     ppl.forEach(function (p) {
-      var m = mgrOf(S, p), direct = m.id === 'ceo', meff = direct ? E.ceoEff(S) : E.mgrEff(S, m), L = p.wk.load;
+      var m = mgrOf(S, p), direct = E.isMe(S, m), meff = direct ? E.ceoEff(S) : E.mgrEff(S, m), L = p.wk.load;
       var pl = locOf(S, p), away = pl !== 'hq', hy = pol(S, pl, 'hybrid'), ap = pol(S, pl, 'approvals'), ot = pol(S, pl, 'overtime'), bureau = bureauAt[pl] || 0;
       var perk = ben(S, 'meal') + ben(S, 'transport');
       var benM = ben(S, 'health') * 1.5 + ben(S, 'pf') * .6 + ben(S, 'wellness') * 1.5 + ben(S, 'leave') + perk * (p.lvl <= 2 ? .5 : .2);
@@ -873,7 +873,7 @@
       var exists = S.backlog.some(function (x) { return x.kind === 'conflict' && ((x.pid === a.id && x.pid2 === b.id) || (x.pid === b.id && x.pid2 === a.id)); });
       if (exists) return;
       var ma = mgrOf(S, a), mb = mgrOf(S, b);
-      if (ma.id === mb.id && ma.id !== 'ceo' && rnd(S) < E.mgrEff(S, ma) * .45) { S.ties[tkey(a.id, b.id)] = -15; log(S, 'people', ma.name + ' sorted out the friction between ' + a.name + ' and ' + b.name + '.'); return; }
+      if (ma.id === mb.id && !E.isMe(S, ma) && rnd(S) < E.mgrEff(S, ma) * .45) { S.ties[tkey(a.id, b.id)] = -15; log(S, 'people', ma.name + ' sorted out the friction between ' + a.name + ' and ' + b.name + '.'); return; }
       pushBacklog(S, { kind: 'conflict', pid: a.id, pid2: b.id, due: S.week + 3 });
       log(S, 'bad', a.name + ' and ' + b.name + ' are in open conflict. It needs mediation.');
     });
@@ -887,7 +887,7 @@
     S.backlog.slice().forEach(function (x) {
       if (x.due > S.week) return;
       var p = S.people[x.pid];
-      if (x.kind === 'req1on1') { if (working(p)) { p.trustCeo = clamp(p.trustCeo - 10, 0, 100); p.morale = clamp(p.morale - 5, 0, 100); if (mgrOf(S, p).id === 'ceo' && S.depts[p.dept]) S.depts[p.dept].align = clamp(S.depts[p.dept].align - 2, 0, 100); log(S, 'bad', p.name + ' asked for a 1:1 and never got one.'); } dropBacklog(S, x); }
+      if (x.kind === 'req1on1') { if (working(p)) { p.trustCeo = clamp(p.trustCeo - 10, 0, 100); p.morale = clamp(p.morale - 5, 0, 100); if (E.isMe(S, mgrOf(S, p)) && S.depts[p.dept]) S.depts[p.dept].align = clamp(S.depts[p.dept].align - 2, 0, 100); log(S, 'bad', p.name + ' asked for a 1:1 and never got one.'); } dropBacklog(S, x); }
       else if (x.kind === 'pay') { if (working(p)) { p.morale = clamp(p.morale - 7, 0, 100); p.flight = (p.flight || 0) + .02; log(S, 'bad', p.name + '\'s pay question was ignored.'); } dropBacklog(S, x); }
       else if (x.kind === 'conflict') { var p2 = S.people[x.pid2]; if (working(p) && working(p2)) { addTie(S, p.id, p2.id, -10); p.morale = clamp(p.morale - 3, 0, 100); p2.morale = clamp(p2.morale - 3, 0, 100); log(S, 'bad', 'The conflict between ' + p.name + ' and ' + p2.name + ' is getting worse.'); x.due = S.week + 3; } else dropBacklog(S, x); }
       else if (x.kind === 'retention') { if (p && p.status === 'notice') { log(S, 'bad', p.name + ' has left the company.'); depart(S, p, 'resigned'); } dropBacklog(S, x); }
@@ -905,7 +905,7 @@
     ppl = people(S);
     ppl.forEach(function (p) {
       if (!working(p) || p.status !== 'active') return;
-      var m = mgrOf(S, p), direct = m.id === 'ceo';
+      var m = mgrOf(S, p), direct = E.isMe(S, m);
       if (!findBacklog(S, 'req1on1', p.id) && S.week - (p.lastOne == null ? -9 : p.lastOne) >= 3) {
         var od = pol(S, locOf(S, p), 'opendoor') && S.wk.mand['opendoor:' + locOf(S, p)];
         var pr = direct ? .07 + (p.morale < 50 ? .12 : 0) + (p.stress > 65 ? .1 : 0) + (p.trustCeo < 40 ? .06 : 0) : .01 + (p.morale < 45 ? .1 : 0) + (p.stress > 72 ? .08 : 0);
@@ -1023,7 +1023,7 @@
   };
   E.exitCost = function (S, p) { return Math.round(p.hiredHere && p.tenure <= 10 ? p.salary * .25 : p.salary * 2); };
   E.fire = function (S, pid) {
-    var p = S.people[pid]; if (!p || p.status === 'gone' || pid === 'ceo') return { err: 'Not available' };
+    var p = S.people[pid]; if (!p || p.status === 'gone' || E.isMe(S, pid)) return { err: 'Not available' };
     var cost = E.exitCost(S, p); S.cash -= cost; S.wkAcc.oneoff = (S.wkAcc.oneoff || 0) + cost;
     log(S, 'people', 'You release ' + p.name + ' (exit cost ' + money(cost) + ').');
     depart(S, p, 'released'); addUnc(S, 5); E.refreshLoads(S); S.stops = S.stops.filter(function (x) { return x !== 'left'; });
@@ -1200,7 +1200,7 @@
     if (S.branch && S.week - (S.branch.lastVisit || S.branch.opened) > (S.branch.far ? 4 : 6)) out.push({ sev: 'warn', text: 'You have not visited ' + S.branch.en + ' for ' + (S.week - (S.branch.lastVisit || S.branch.opened)) + ' weeks: their trust in you is fading.', go: 'calendar' });
     people(S).forEach(function (p) { if (E.knows(S, p) && E.shownStress(S, p) > 80) out.push({ sev: 'warn', text: p.name + ' is close to burnout.', go: 'directory' }); if (p.sick > 0 && p.offWhy === 'start') out.push({ sev: 'info', text: p.name + ' starts next week.', go: 'org' }); else if (p.sick > 0) out.push({ sev: 'warn', text: p.name + (p.offWhy === 'family' ? ' is away this week: a family emergency.' : p.offWhy === 'rest' ? ' is at home resting this week.' : ' is off sick this week.'), go: 'org' }); });
     var own = E.ownPlanned(S); D.CEO_TASKS.forEach(function (ct) { if (own[ct.id] < ct.need) out.push({ sev: 'warn', text: 'Own work short this week: ' + ct.name + ' (' + own[ct.id] + ' of ' + ct.need + ' blocks).', go: 'calendar' }); });
-    if (S.people.ceo.stress > 75) out.push({ sev: 'warn', text: 'You are exhausted: everything you do personally works less well. Leave free blocks.', go: 'calendar' });
+    if (E.me(S).stress > 75) out.push({ sev: 'warn', text: 'You are exhausted: everything you do personally works less well. Leave free blocks.', go: 'calendar' });
     if (S.meters.compliance > 60) out.push({ sev: 'warn', text: 'Compliance risk is high: expect inspections to go badly.', go: 'org' });
     if (S.strike > 0) out.push({ sev: 'bad', text: 'Strike this week: Sales and Delivery are not working.', go: 'results' });
     return out;

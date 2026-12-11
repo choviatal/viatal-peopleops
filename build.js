@@ -1,10 +1,12 @@
-/* Builds People Ops from src/.
-   node build.js            -> dist/people-ops-v0.10.html   the offline single file (v0.10: device login and device admin), unchanged
+/* Builds People Ops.
+   node build.js            -> dist/people-ops-v0.10.html   the offline single file (v0.10: device login and device admin), unchanged.
+                               Since v0.13 it is built from offline-v0.10/, its own frozen copy of the v0.10 files: the live game in src/ moves on, the offline file never changes.
    node build.js online     -> public/ (sign-in pages, no game code) and bundles/ (game and admin code, sent only after sign-in)
    PO_SRC and PO_OUT build a backup copy of the offline file for a before-and-after check. */
 'use strict';
 var fs = require('fs'), path = require('path');
-var SRC = process.env.PO_SRC ? path.resolve(process.env.PO_SRC) : path.join(__dirname, 'src'), OUT = process.env.PO_OUT ? path.resolve(process.env.PO_OUT) : path.join(__dirname, 'dist', 'people-ops-v0.10.html');
+var OFFLINE_BUILD = process.argv[2] !== 'online';
+var SRC = process.env.PO_SRC ? path.resolve(process.env.PO_SRC) : path.join(__dirname, OFFLINE_BUILD ? 'offline-v0.10' : 'src'), OUT = process.env.PO_OUT ? path.resolve(process.env.PO_OUT) : path.join(__dirname, 'dist', 'people-ops-v0.10.html');
 function rd(f) { if (process.env.PO_SRC && !fs.existsSync(path.join(SRC, f))) return ''; return fs.readFileSync(path.join(SRC, f), 'utf8'); }   /* an older backup may lack a newer file */
 var CORE = ['icons.js', 'data.js', 'engine-core.js', 'engine-week.js', 'engine-hub.js', 'engine-insight.js', 'engine-more.js', 'engine-v5.js', 'engine-v6.js', 'engine-v7.js', 'engine-v8.js', 'engine-v9.js', 'engine-v10.js', 'ui-core.js', 'ui-cal.js', 'ui-views.js', 'ui-hub.js', 'ui-more.js', 'ui-v5.js', 'ui-v6.js', 'ui-v7.js', 'ui-v8.js', 'ui-v9.js', 'ui-v10.js'];
 var OFFLINE = CORE.concat(['ui-gate10.js', 'ui-v10b.js']);

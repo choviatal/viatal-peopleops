@@ -6,7 +6,7 @@
   var E = root.PO || require('./engine-core.js');
   var clamp = E.clamp, rnd = E.rnd, log = E.log, has = E.has, sk = E.sk, working = E.working, people = E.people, money = E.money;
   var posOf = E.posOf, mgrOf = E.mgrOf, deptMembers = E.deptMembers, addUnc = E.addUnc, locOf = E.locOf, holder = E.holder;
-  function ceo(S) { return S.people.ceo; }
+  function ceo(S) { return E.me(S); }
   function bump(p, k, v) { p[k] = clamp(p[k] + v, 0, 100); }
   function first(n) { return String(n).split(' ')[0]; }
 
@@ -75,11 +75,11 @@
   E.JK_LENS9 = { People: 'dev', Hiring: 'judge', 'Teams & clients': 'deleg', Events: 'time', Pay: 'fair', Company: 'fair', Focus: 'rel', 'Your week': 'time' };
   E.lensOfJ = function (j) { return j.lens9 || E.JK_LENS9[j.k] || 'time'; };
   /* what a decision moved directly: cash (a pay change counts for three months) and the people it touched; three sizes */
-  function snap9(S) { var o = {}; for (var k in S.people) { if (k === 'ceo') continue; var p = S.people[k]; o[k] = [p.morale, p.stress, p.trustCeo, p.salary, p.pos, p.status]; } return { cash: S.cash, pay: E.payroll(S), p: o }; }
+  function snap9(S) { var o = {}; for (var k in S.people) { if (E.isMe(S, k)) continue; var p = S.people[k]; o[k] = [p.morale, p.stress, p.trustCeo, p.salary, p.pos, p.status]; } return { cash: S.cash, pay: E.payroll(S), p: o }; }
   function eff9(S, a) {
     var ids = [], mor = 0;
     for (var k in S.people) {
-      if (k === 'ceo') continue; var p = S.people[k], x = a.p[k]; if (x) mor += p.morale - x[0];
+      if (E.isMe(S, k)) continue; var p = S.people[k], x = a.p[k]; if (x) mor += p.morale - x[0];
       if (!x || Math.abs(p.morale - x[0]) >= .5 || Math.abs(p.stress - x[1]) >= .5 || Math.abs(p.trustCeo - x[2]) >= .5 || p.salary !== x[3] || p.pos !== x[4] || p.status !== x[5]) ids.push(k);
     }
     var cash = Math.round(Math.abs(S.cash - a.cash) + Math.abs(E.payroll(S) - a.pay) * 3);
@@ -154,8 +154,8 @@
   function freeOf(S, p) { return E.loadOf(S, p) < .95; }
   /* a problem handled: by you, handed by you, or by a head; who else held the skill and had time at that moment */
   E.fxNote9 = function (S, e, how, who) {
-    var s = E.probSkill9(S, e), others = people(S).filter(function (p) { return p.id !== 'ceo' && working(p) && p.status === 'active' && (!who || p.id !== who.id) && holdsSkill(p, s) && freeOf(S, p); });
-    R9(S).fx.push({ t: now9(S), w: S.week, how: how, pid: who && who.id !== 'ceo' ? who.id : null, skill: s.skill, req: s.req, holds: who && who.id !== 'ceo' ? (holdsSkill(who, s) ? 1 : 0) : null, others: others.length, otherNames: others.slice(0, 3).map(function (p) { return first(p.name); }), x: E.short(e.x) });
+    var s = E.probSkill9(S, e), others = people(S).filter(function (p) { return !E.isMe(S, p) && working(p) && p.status === 'active' && (!who || p.id !== who.id) && holdsSkill(p, s) && freeOf(S, p); });
+    R9(S).fx.push({ t: now9(S), w: S.week, how: how, pid: who && !E.isMe(S, who) ? who.id : null, skill: s.skill, req: s.req, holds: who && !E.isMe(S, who) ? (holdsSkill(who, s) ? 1 : 0) : null, others: others.length, otherNames: others.slice(0, 3).map(function (p) { return first(p.name); }), x: E.short(e.x) });
   };
   var fixBlock94 = E.fixBlock;
   E.fixBlock = function (S, n) { var e = E.entry(S, n); if (e && !e.fixed) E.fxNote9(S, e, 'you', ceo(S)); return fixBlock94.apply(this, arguments); };
@@ -192,7 +192,7 @@
   /* what you did on one day: information gathered, and actions on people and teams */
   function dayDone9(S, w, d, n0) {
     var R = R9(S), t = w * 5 + d; if (t <= R.day) return; R.day = t;
-    function seeP(id) { if (!id || id === 'ceo') return; (R.seen.p[id] = R.seen.p[id] || []).push(t); }
+    function seeP(id) { if (!id || E.isMe(S, id)) return; (R.seen.p[id] = R.seen.p[id] || []).push(t); }
     function seeT(dp) { (R.seen.t[dp] = R.seen.t[dp] || []).push(t); }
     for (var s = 0; s < 4; s++) {
       var b = S.cal[d * 4 + s]; if (!b || b.t === 'cont') continue;
@@ -267,7 +267,7 @@
   E.warnOf9 = function (S, id) { return R9(S).warn.filter(function (w) { return w.id === id; })[0] || null; };
   function lname(S, id) { return S.people[id] ? S.people[id].name : 'someone'; }
   function teamName(S, d) { return S.depts[d] ? E.unit(S, d).en : d; }
-  function actives(S, d) { return people(S).filter(function (p) { return p.id !== 'ceo' && working(p) && p.status === 'active' && (!d || p.dept === d); }); }
+  function actives(S, d) { return people(S).filter(function (p) { return !E.isMe(S, p) && working(p) && p.status === 'active' && (!d || p.dept === d); }); }
   function openWarn(S, ty, key) { return R9(S).warn.some(function (w) { return w.ty === ty && w.key === key && (!w.out || S.week - w.w < 4); }); }
   /* a warning shows the symptom; the cause stays hidden until someone looks */
   E.warn9 = function (S, ty, key, subj, cause, text, wk) {
@@ -316,7 +316,7 @@
     for (var i = 0; i < order.length && !x; i++) {
       var ty = order[i], ppl, p;
       if (ty === 'output') { ppl = actives(S).filter(function (q) { return !q.home9; }); if (!ppl.length) continue; p = ppl[Math.floor(rnd(S) * ppl.length)];
-        var mg = mgrOf(S, p); x = E.warn9(S, 'output', p.id, { dept: p.dept, pids: [p.id] }, setCause(S, 'home', [p.id], p.dept), first(p.name) + ' has been quiet and missing small deadlines' + (mg && mg.id !== 'ceo' ? ', ' + first(mg.name) + ' says.' : '.')); }
+        var mg = mgrOf(S, p); x = E.warn9(S, 'output', p.id, { dept: p.dept, pids: [p.id] }, setCause(S, 'home', [p.id], p.dept), first(p.name) + ' has been quiet and missing small deadlines' + (mg && !E.isMe(S, mg) ? ', ' + first(mg.name) + ' says.' : '.')); }
       if (ty === 'conflict') { var ds = E.unitOrder(S).filter(function (d) { return actives(S, d).length >= 3; }); if (!ds.length) continue; var d = ds[Math.floor(rnd(S) * ds.length)], ms = actives(S, d).sort(function () { return rnd(S) - .5; });
         x = E.warn9(S, 'conflict', d, { dept: d }, setCause(S, 'conflict', [ms[0].id, ms[1].id], d), teamName(S, d) + ': people say the mood in the team has turned, and hand-offs feel slower.'); }
       if (ty === 'stress') { var ds2 = E.unitOrder(S).filter(function (d) { return actives(S, d).length >= 2 && !S.depts[d].push9; }); if (!ds2.length) continue; var d2 = ds2[Math.floor(rnd(S) * ds2.length)];
@@ -339,7 +339,7 @@
     });
     for (var k in S.ties) {
       if (S.ties[k] > -32) continue; var ab = k.split('|'), a = S.people[ab[0]], b = S.people[ab[1]];
-      if (!a || !b || !working(a) || !working(b) || a.dept !== b.dept || a.id === 'ceo' || b.id === 'ceo') continue;
+      if (!a || !b || !working(a) || !working(b) || a.dept !== b.dept || E.isMe(S, a) || E.isMe(S, b)) continue;
       E.warn9(S, 'conflict', a.dept, { dept: a.dept }, { kind: 'natural', pids: [a.id, b.id], dept: a.dept, until: wk }, teamName(S, a.dept) + ': people say the mood in the team has turned.', wk);
     }
     var cw = 0;
@@ -556,7 +556,7 @@
     seenItems9(S);
     if (S.payrun && !R.payM) R.payM = {};
     if (S.payrun && !R.payM[S.payrun.month]) { R.payM[S.payrun.month] = 1; addProc(S, 'payroll', S.payrun.month * 4, null); }
-    Object.keys(S.people).forEach(function (k) { var p = S.people[k]; if (k === 'ceo') return; if (p.contract && p.contract.ended && !p.contract.c9) { p.contract.c9 = 1; addProc(S, 'contract', p.contract.ended, p.id); } if (p.status === 'notice' && !p.n9) { p.n9 = 1; addProc(S, 'resign', wk, p.id); } });
+    Object.keys(S.people).forEach(function (k) { var p = S.people[k]; if (E.isMe(S, k)) return; if (p.contract && p.contract.ended && !p.contract.c9) { p.contract.c9 = 1; addProc(S, 'contract', p.contract.ended, p.id); } if (p.status === 'notice' && !p.n9) { p.n9 = 1; addProc(S, 'resign', wk, p.id); } });
     var inW = E.inWindow(S, 'hq'); if (inW && !R.inWin) addProc(S, 'review', S.week, 'w' + S.week); R.inWin = inW;
     R.trN = R.trN || 0; (S.feed || []).forEach(function (f) { if (f.n > R.trN && f.tr9) R.trait.push({ w: f.w, x: f.x, pid: f.pid || null }); }); R.trN = S.nLog || 0;
     E.causeWeek9(S); headFixes9(S); if (!S.legacy9) detectWarn9(S, wk); escalate9(S); E.warnSettle9(S);
@@ -607,7 +607,7 @@
     (S.feed || []).forEach(function (f) { if (f.n > (R.blN || 0) && /blew up at/.test(f.x)) R.blow = (R.blow || 0) + 1; }); R.blN = S.nLog || 0;
     /* a key person leaving: top quarter by output, or the only one holding a skill their seat needs */
     Object.keys(S.people).forEach(function (k) {
-      var p = S.people[k]; if (k === 'ceo' || p.status !== 'gone' || p.x9) return; p.x9 = 1;
+      var p = S.people[k]; if (E.isMe(S, k) || p.status !== 'gone' || p.x9) return; p.x9 = 1;
       var rate = function (x) { return (x.okSum9 || 0) / Math.max(1, x.wks9 || 1); }, all = ppl.concat([p]).map(rate).sort(function (a, b) { return b - a; }), cut = all[Math.max(0, Math.ceil(all.length / 4) - 1)];
       var q2 = S.pos[p.pos], only = [];
       if (q2) q2.tasks.forEach(function (t) { if (only.indexOf(t.skill) >= 0 || sk(p, t.skill) < t.req) return; if (!ppl.some(function (m) { return sk(m, t.skill) >= t.req; })) only.push(t.skill); });

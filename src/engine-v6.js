@@ -6,7 +6,7 @@
   var E = root.PO || require('./engine-core.js');
   var clamp = E.clamp, rnd = E.rnd, log = E.log, has = E.has, sk = E.sk, working = E.working, people = E.people, money = E.money;
   var posOf = E.posOf, mgrOf = E.mgrOf, deptMembers = E.deptMembers, addUnc = E.addUnc, locOf = E.locOf, holder = E.holder;
-  function ceo(S) { return S.people.ceo; }
+  function ceo(S) { return E.me(S); }
   function bump(p, k, v) { p[k] = clamp(p[k] + v, 0, 100); }
   function first(n) { return String(n).split(' ')[0]; }
   function pct(x) { return Math.round(x * 100) + '%'; }
@@ -193,7 +193,7 @@
   };
 
   /* ---------- Note 4: ten kinds of people case, three answers each ---------- */
-  function act(p) { return !!p && working(p) && p.status === 'active' && p.id !== 'ceo'; }
+  function act(p, S) { return !!p && working(p) && p.status === 'active' && !E.isMe(S, p); }
   function teamOf(S, d) { return deptMembers(S, d).filter(working); }
   function matesOf(S, p) { return teamOf(S, p.dept).filter(function (m) { return m.id !== p.id; }); }
   function spend(S, amt) { S.cash -= amt; S.wkAcc = S.wkAcc || {}; S.wkAcc.oneoff = (S.wkAcc.oneoff || 0) + amt; }
@@ -267,7 +267,7 @@
     ch: [
       { id: 'explain', label: 'Explain how pay is set', tip: 'Takes the heat out. Those under the market still mind.', run: function (S, x, p) { addUnc(S, -3); teamOf(S, x.dept).forEach(function (m) { if (under(S, m)) bump(m, 'morale', -2); }); if (S.depts[x.dept]) S.depts[x.dept].align = clamp(S.depts[x.dept].align + 2, 0, 100); bump(p, 'trustCeo', -1); return 'You explain to ' + E.unit(S, x.dept).en + ' how pay is set.'; } },
       { id: 'review', label: 'Pay review for the team', tip: 'Everyone more than 5% under the market gets 5% more, every month.', run: function (S, x, p) { var n = 0; teamOf(S, x.dept).forEach(function (m) { if (under(S, m)) { m.salary = Math.round(m.salary * 1.05); bump(m, 'morale', 5); m.flight = Math.max(0, (m.flight || 0) - .02); n++; } else bump(m, 'morale', 1); }); addUnc(S, -2); return n + ' in ' + E.unit(S, x.dept).en + ' get 5% more pay.'; } },
-      { id: 'leave', label: 'Leave it', tip: 'Nothing changes. It spreads.', run: function (S, x, p) { people(S).forEach(function (m) { if (working(m) && m.id !== 'ceo' && under(S, m)) { bump(m, 'morale', -4); m.flight = (m.flight || 0) + .02; } }); addUnc(S, 4); return 'You leave it. The numbers spread beyond ' + E.unit(S, x.dept).en + '.'; } }],
+      { id: 'leave', label: 'Leave it', tip: 'Nothing changes. It spreads.', run: function (S, x, p) { people(S).forEach(function (m) { if (working(m) && !E.isMe(S, m) && under(S, m)) { bump(m, 'morale', -4); m.flight = (m.flight || 0) + .02; } }); addUnc(S, 4); return 'You leave it. The numbers spread beyond ' + E.unit(S, x.dept).en + '.'; } }],
     ignore: function (S, x, p) { return C.leak.ch[2].run(S, x, p); } };
   C.hidden = { ic: 'warn', base: 1,
     title: function (S, x) { return nm(S, x.pid) + ' hid a mistake from a client'; },
@@ -300,7 +300,7 @@
   C.merit = { ic: 'coffee', base: .8, team: true,
     title: function (S, x) { return E.unit(S, x.dept).en + ' asks for a merit-making day and team dinner'; },
     text: function (S, x) { var n = teamOf(S, x.dept).length; return n + ' people. ' + money(1200 * n) + ' to fund it, ' + money(600 * n) + ' for half.'; },
-    who: function (S) { var out = []; E.unitOrder(S).forEach(function (d) { var t = teamOf(S, d), h = headOf(S, d); if (t.length >= 3 && act(h)) out.push({ p: h, w: 1 + (S.depts[d] && S.depts[d].align > 60 ? 1 : 0) }); }); return out; },
+    who: function (S) { var out = []; E.unitOrder(S).forEach(function (d) { var t = teamOf(S, d), h = headOf(S, d); if (t.length >= 3 && act(h, S)) out.push({ p: h, w: 1 + (S.depts[d] && S.depts[d].align > 60 ? 1 : 0) }); }); return out; },
     ch: [
       { id: 'fund', label: 'Fund it', tip: '฿1,200 a head. A real lift, and they grow closer.', run: function (S, x, p) { var t = teamOf(S, x.dept); spend(S, 1200 * t.length); bumpAll(t, 'morale', 5); bumpAll(t, 'stress', -3); for (var a = 0; a < t.length; a++) for (var b = a + 1; b < t.length && b < a + 4; b++) E.addTie(S, t[a].id, t[b].id, 2); if (S.depts[x.dept]) S.depts[x.dept].align = clamp(S.depts[x.dept].align + 2, 0, 100); return E.unit(S, x.dept).en + ' make merit and have dinner on the company: ' + money(1200 * t.length) + '.'; } },
       { id: 'half', label: 'Pay half', tip: '฿600 a head. They go, a little less happily.', run: function (S, x, p) { var t = teamOf(S, x.dept); spend(S, 600 * t.length); bumpAll(t, 'morale', 2); for (var a = 0; a < t.length; a++) for (var b = a + 1; b < t.length && b < a + 3; b++) E.addTie(S, t[a].id, t[b].id, 1); return 'You pay half: ' + money(600 * t.length) + '.'; } },
@@ -400,7 +400,7 @@
     var skl, how, n = 1, members = null;
     if (team) {
       var q = posOf(S, p), cnt = {};
-      members = E.reportsOf(S, q.id).map(function (id) { return holder(S, id); }).filter(function (m) { return act(m); });
+      members = E.reportsOf(S, q.id).map(function (id) { return holder(S, id); }).filter(function (m) { return act(m, S); });
       if (members.length < 2) return null;
       members.forEach(function (m) { var k = E.growSkill(S, m); if (k) cnt[k] = (cnt[k] || 0) + 1; });
       skl = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; })[0]; if (!skl) return null; how = 'online'; n = members.length;
@@ -414,14 +414,14 @@
   E.trainTitle = function (S, x) { var c = E.COURSE[x.how]; return x.team ? nm(S, x.pid) + ' asks for ' + D.SKILL[x.skill].en + ' training for the team' : nm(S, x.pid) + ' asks to go on a ' + c.en + ' in ' + D.SKILL[x.skill].en; };
   E.trainWeek = function (S) {
     people(S).forEach(function (p) {
-      if (!act(p)) return;
+      if (!act(p, S)) return;
       if (p.grow) { if (p.grow.until < S.week) { log(S, 'people', p.name + ' has finished their six weeks on ' + D.SKILL[p.grow.skill].en + '.', { ic: 'one', pid: p.id }); delete p.grow; } else E.addXpTo(S, p, p.grow.skill, 7 * p.potential); }
       if (p.trainWk === S.week && p.trainSkill) { var up = E.addXpTo(S, p, p.trainSkill, (p.trainXp || 40) * p.potential); log(S, 'good', p.name + ' finished the course on ' + D.SKILL[p.trainSkill].en + (up ? ' and moved up a level.' : '.'), { ic: 'review', pid: p.id }); delete p.trainSkill; }
     });
     if (S.week < 3 || trainOpen(S).length >= 2) return;
     var asked = false;
     people(S).forEach(function (p) {
-      if (asked || !act(p) || S.week - (p.trainAsk == null ? -99 : p.trainAsk) < 10 || S.backlog.some(function (x) { return x.kind === 'support' && x.pid === p.id; })) return;
+      if (asked || !act(p, S) || S.week - (p.trainAsk == null ? -99 : p.trainAsk) < 10 || S.backlog.some(function (x) { return x.kind === 'support' && x.pid === p.id; })) return;
       var q = posOf(S, p), mentorTeam = q && q.isMgr && has(p, 'mentor');
       var ch = (p.grow ? .12 : 0) + (p.askTrain || 0) * .1 + (has(p, 'gogetter') ? .025 : 0) + (has(p, 'dedicated') ? .02 : 0) + (has(p, 'restless') ? .02 : 0) + (mentorTeam ? .02 : 0);
       if (!ch || rnd(S) >= ch) return;
@@ -432,7 +432,7 @@
   E.decideTrain = function (S, id, ans) {
     var x = S.backlog.filter(function (y) { return y.id === id; })[0]; if (!x || x.what !== 'train') return { err: 'That request is closed' };
     S.backlog.splice(S.backlog.indexOf(x), 1);
-    var p = S.people[x.pid]; if (!act(p)) return { ok: true, msg: '' };
+    var p = S.people[x.pid]; if (!act(p, S)) return { ok: true, msg: '' };
     var c = E.COURSE[x.how], who = x.team ? (x.pids || []).map(function (id) { return S.people[id]; }).filter(act) : [p], msg;
     if (ans === 'approve') {
       spend(S, c.cost * who.length);
@@ -441,7 +441,7 @@
       msg = 'Approved: ' + (x.team ? who.length + ' in the team go on' : p.name + ' goes on') + ' a ' + c.en + ' in ' + D.SKILL[x.skill].en + ' next week, ' + money(c.cost * who.length) + '. ' + (c.days === 2 ? 'Two days' : 'A day') + ' away from work.';
     } else if (ans === 'coach') {
       var mg = mgrOf(S, p), target = x.team ? p : p;
-      if (x.team || mg.id !== 'ceo') { (x.team ? who : [p]).forEach(function (m) { E.addXpTo(S, m, x.skill, 12 * m.potential); }); msg = (x.team ? p.name + ' coaches the team' : mg.name + ' coaches ' + p.name) + ' on ' + D.SKILL[x.skill].en + ' instead. Slower, and free.'; }
+      if (x.team || !E.isMe(S, mg)) { (x.team ? who : [p]).forEach(function (m) { E.addXpTo(S, m, x.skill, 12 * m.potential); }); msg = (x.team ? p.name + ' coaches the team' : mg.name + ' coaches ' + p.name) + ' on ' + D.SKILL[x.skill].en + ' instead. Slower, and free.'; }
       else { var at = E.addBlock(S, { t: 'coach', pid: p.id, skill: x.skill }); msg = at >= 0 ? 'You will coach ' + p.name + ' on ' + D.SKILL[x.skill].en + ' yourself: ' + D.DAYS[Math.floor(at / 4)] + ' ' + D.SLOTS[at % 4] + '.' : 'You offer to coach ' + p.name + ' yourself, but there is no free block this week.'; }
       bump(target, 'trustCeo', 1); bump(target, 'morale', has(target, 'gogetter') ? -2 : -1);
     } else {
@@ -469,7 +469,7 @@
     trainOpen(S).slice().forEach(function (x) {
       if (x.due > S.week) return;
       S.backlog.splice(S.backlog.indexOf(x), 1);
-      var p = S.people[x.pid]; if (!act(p)) return;
+      var p = S.people[x.pid]; if (!act(p, S)) return;
       p.trainNo = (p.trainNo || 0) + 1; bump(p, 'morale', -3); bump(p, 'trustCeo', -2);
       if ((has(p, 'gogetter') || has(p, 'restless')) && p.trainNo >= 2) p.flight = (p.flight || 0) + .04;
       log(S, 'bad', p.name + ' never heard back about the training.', { ic: 'review', pid: p.id });
@@ -597,14 +597,14 @@
       { id: 'develop', en: 'Development', tip: 'Everyone grows a little in their weakest skill.' }]
   };
   E.DIR_TEAMS = ['sales', 'delivery', 'fin', 'hr'];
-  function headP(S, d) { var hp = E.headPos(S, d); var p = hp ? holder(S, hp.id) : null; return p && working(p) && p.id !== 'ceo' ? p : null; }
+  function headP(S, d) { var hp = E.headPos(S, d); var p = hp ? holder(S, hp.id) : null; return p && working(p) && !E.isMe(S, p) ? p : null; }
   E.dirHead = headP;
   E.dirBest = function (S, d) {
     var ww = E.waitWeeks(S), open = (S.clients || []).filter(function (c) { return c.st === 'lead' || c.st === 'proposal'; }).length, act = E.activeClients(S), as = 0; act.forEach(function (c) { as += c.sat; }); as = act.length ? as / act.length : 60;
     if (d === 'sales') return ww > 4 || as < 50 ? 'current' : open < 2 || E.clientF(S) < 1 ? 'new' : 'bigger';
     if (d === 'delivery') return ww > 3 ? 'clear' : S.meters.sat < 55 ? 'quality' : 'develop';
     if (d === 'fin') { var H = S.history || [], l = H[H.length - 1], burn = l ? l.cost - l.rev : 0; return S.meters.compliance > 50 ? 'comply' : burn > 0 && S.cash / burn < 16 ? 'collect' : 'cost'; }
-    if (d === 'hr') { var vac = S.order.filter(function (id) { return id !== 'ceo' && !S.pos[id].holder && !(S.pos[id].relief && !S.pos[id].tasks.length); }).length, mo = 0, ps = people(S).filter(function (p) { return p.id !== 'ceo' && working(p); }); ps.forEach(function (p) { mo += p.morale; }); return vac >= 2 ? 'hire' : ps.length && mo / ps.length < 58 ? 'retain' : 'develop'; }
+    if (d === 'hr') { var vac = S.order.filter(function (id) { return id !== 'ceo' && !S.pos[id].holder && !(S.pos[id].relief && !S.pos[id].tasks.length); }).length, mo = 0, ps = people(S).filter(function (p) { return !E.isMe(S, p) && working(p); }); ps.forEach(function (p) { mo += p.morale; }); return vac >= 2 ? 'hire' : ps.length && mo / ps.length < 58 ? 'retain' : 'develop'; }
     return null;
   };
   var BIAS = { sales: [['ego', 'bigger'], ['gogetter', 'bigger'], ['krengjai', 'current']], delivery: [['mentor', 'develop'], ['stickler', 'quality'], ['meticulous', 'quality']], fin: [['stickler', 'comply']], hr: [['mentor', 'develop']] };
@@ -678,8 +678,8 @@
     if (fv === 'comply') S.meters.compliance = clamp(S.meters.compliance - 2.2, 0, 100);
     if (fv === 'cost') { S.cash += m.cost * .008; deptMembers(S, 'fin').forEach(function (p) { if (working(p)) bump(p, 'morale', -.5); }); }
     if (hv === 'hire') S.order.forEach(function (id) { var q = S.pos[id]; if (id !== 'ceo' && !q.holder && S.cands.filter(function (c) { return c.forPos === id; }).length < 3 && crnd(S) < .5) E.genCandidates(S, id, 1); });
-    if (hv === 'retain') people(S).forEach(function (p) { if (p.id !== 'ceo' && working(p)) { p.flight = Math.max(0, (p.flight || 0) - .003); bump(p, 'morale', .1); } });
-    if (hv === 'develop') people(S).forEach(function (p) { if (p.id !== 'ceo' && working(p)) { var g = E.growSkill(S, p); if (g) E.addXpTo(S, p, g, 1 * p.potential); } });
+    if (hv === 'retain') people(S).forEach(function (p) { if (!E.isMe(S, p) && working(p)) { p.flight = Math.max(0, (p.flight || 0) - .003); bump(p, 'morale', .1); } });
+    if (hv === 'develop') people(S).forEach(function (p) { if (!E.isMe(S, p) && working(p)) { var g = E.growSkill(S, p); if (g) E.addXpTo(S, p, g, 1 * p.potential); } });
     if (dv === 'develop') deptMembers(S, 'delivery').forEach(function (p) { var q = posOf(S, p); if (working(p) && q && !q.isMgr) { var g = E.growSkill(S, p); if (g) E.addXpTo(S, p, g, 6 * p.potential); } });
     /* one line per team: what they went for, and what came of it */
     var res = { sales: (won ? won + ' new client' + (won > 1 ? 's' : '') : 'no new client') + ', ' + adv + ' proposal' + (adv === 1 ? '' : 's') + (nlead ? ', a new lead' : '') + (lostN ? ', ' + lostN + ' client' + (lostN > 1 ? 's' : '') + ' lost' : '') + (sv === 'bigger' ? (S.dirSwing > 1 ? '; a big week' : '; a thin week') : ''),

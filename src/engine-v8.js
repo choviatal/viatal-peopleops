@@ -6,7 +6,7 @@
   var E = root.PO || require('./engine-core.js');
   var clamp = E.clamp, rnd = E.rnd, log = E.log, has = E.has, sk = E.sk, working = E.working, people = E.people, money = E.money;
   var posOf = E.posOf, mgrOf = E.mgrOf, deptMembers = E.deptMembers, addUnc = E.addUnc, locOf = E.locOf, holder = E.holder;
-  function ceo(S) { return S.people.ceo; }
+  function ceo(S) { return E.me(S); }
   function bump(p, k, v) { p[k] = clamp(p[k] + v, 0, 100); }
   function first(n) { return String(n).split(' ')[0]; }
 
@@ -24,9 +24,9 @@
     try { S = ng81(seed); } finally { D.START_ORG = keep[0]; D.START_VACANT = keep[1]; D.START_CASH = keep[2]; D.START_BACKLOG = keep[3]; E.START_CLIENTS = keep[4]; }
     S.small = true;
     /* each head's judgement: Decision Making 1 to 4 */
-    people(S).forEach(function (p) { var q = posOf(S, p); if (p.id !== 'ceo' && q && q.mgr === 'ceo') p.skills.dec = { l: 1 + Math.floor(r() * 4), xp: 0 }; });
+    people(S).forEach(function (p) { var q = posOf(S, p); if (!E.isMe(S, p) && q && q.mgr === 'ceo') p.skills.dec = { l: 1 + Math.floor(r() * 4), xp: 0 }; });
     /* two or three people on fixed-term contracts; one or two have worked over 120 days and end inside 12 weeks */
-    var pool = people(S).filter(function (p) { var q = posOf(S, p); return p.id !== 'ceo' && q && !q.isMgr; }), n = 2 + Math.floor(r() * 2);
+    var pool = people(S).filter(function (p) { var q = posOf(S, p); return !E.isMe(S, p) && q && !q.isMgr; }), n = 2 + Math.floor(r() * 2);
     for (var i = 0; i < n && pool.length; i++) {
       var p = pool.splice(Math.floor(r() * pool.length), 1)[0], term = r() < .5 ? 6 : 12, tw = E.termWeeks(term), soon = i < 1 + Math.floor(r() * 2), start, end;
       /* ending soon: ends in weeks 3 to 11, so the person has worked well over 120 days by then; later: ends after week 14 */
@@ -106,7 +106,7 @@
   };
   E.exitCost = function (S, p) { return E.letGoTerms(S, p).total; };
   E.fire = function (S, pid, how) {
-    var p = S.people[pid]; if (!p || p.status === 'gone' || pid === 'ceo') return { err: 'Not available' };
+    var p = S.people[pid]; if (!p || p.status === 'gone' || E.isMe(S, pid)) return { err: 'Not available' };
     var T = E.letGoTerms(S, p), pay = how !== 'nopay', cost = pay ? T.total : 0, q = E.posOf(S, p);
     S.cash -= cost; S.wkAcc.oneoff = (S.wkAcc.oneoff || 0) + cost;
     var what = T.mis ? 'for breaking the rules again after a written warning (s.119(4)): no severance or notice is owed' :
@@ -142,7 +142,7 @@
     if (p.promoOut) out.push('passed over for promotion');
     return { past: out.length > 0, list: out.length ? out : ['pay ' + (gap >= 0 ? Math.round(gap * 100) + '% over' : Math.round(-gap * 100) + '% under') + ' market', 'morale ' + Math.round(p.morale), 'stress ' + Math.round(p.stress)] };
   };
-  E.actOn = function (S, pid, who, what) { var p = S.people[pid]; if (!p || pid === 'ceo') return; p.acts8 = (p.acts8 || []).concat([{ w: S.week, who: who, what: what }]).slice(-12); };
+  E.actOn = function (S, pid, who, what) { var p = S.people[pid]; if (!p || E.isMe(S, pid)) return; p.acts8 = (p.acts8 || []).concat([{ w: S.week, who: who, what: what }]).slice(-12); };
   function actsSince(p, from) { return (p.acts8 || []).filter(function (x) { return x.w >= from; }); }
   function didText(list) { return list.length ? list.map(function (x) { return x.what + ' (' + x.who + ', week ' + x.w + ')'; }).join('; ') : 'nothing'; }
   /* one movement line: "<Label>: <name>, <seat>, <team>." then the detail. mv carries the parts for the screen and the report */
@@ -167,7 +167,7 @@
   function snap8(S) { var m = {}; for (var k in S.people) { var p = S.people[k]; m[k] = { st: p.status, pos: p.pos }; if (p.status !== 'gone') { var q = posOf(S, p); p.lastTitle8 = q ? q.title : p.lastTitle8; } } return m; }
   function diff8(S, before) {
     for (var k in S.people) {
-      var p = S.people[k], was = before[k]; if (k === 'ceo' || !was) continue;
+      var p = S.people[k], was = before[k]; if (E.isMe(S, k) || !was) continue;
       if (was.st === 'active' && p.status === 'notice') p.quit8 = { w: S.week, facts: E.leaveFacts(S, p) };
       else if (was.st === 'notice' && p.status === 'active') {
         var Q = p.quit8 || { w: S.week }, did = actsSince(p, Q.w - 8);
@@ -290,9 +290,9 @@
     return { ok: true };
   };
   E.delRule = function (S, id) { S.rules8 = E.rulesOf(S).filter(function (x) { return x.id !== id; }); return { ok: true }; };
-  function weakest(S) { var c = S.people.ceo, best = null; D.SKILLS.forEach(function (s) { if (s.cat === 'core' || s.cat === 'lead') { var l = sk(c, s.id); if (!best || l < best.l) best = { id: s.id, l: l }; } }); return best ? best.id : 'pln'; }
+  function weakest(S) { var c = E.me(S), best = null; D.SKILLS.forEach(function (s) { if (s.cat === 'core' || s.cat === 'lead') { var l = sk(c, s.id); if (!best || l < best.l) best = { id: s.id, l: l }; } }); return best ? best.id : 'pln'; }
   /* people below a team's head: the ones a skip-level chat is for */
-  function skipPeople(S, d) { return deptMembers(S, d).filter(function (p) { return p.id !== 'ceo' && working(p) && p.status !== 'gone' && E.skipRisk(S, p); }); }
+  function skipPeople(S, d) { return deptMembers(S, d).filter(function (p) { return !E.isMe(S, p) && working(p) && p.status !== 'gone' && E.skipRisk(S, p); }); }
   E.skipPeople = skipPeople;
   function dueNow(S, r) { return r.often === 'once' ? r.from === S.week : r.often === 'w2' ? (S.week - r.from) % 2 === 0 : true; }
   /* what one rule asks for this week, as blocks */
@@ -304,7 +304,7 @@
     else if (r.k === 'townhall') add({ t: 'townhall' }, 'Town hall');
     else if (r.k === 'walk') (E.walkTargets ? E.walkTargets(S).filter(function (t) { return r.team === 'all' || t.dept === r.team || (t.dept === 'all' && !(S.branch && r.team === S.branch.id)); }).map(function (t) { return t.dept; }) : r.team === 'all' ? E.unitOrder(S).filter(function (d) { return S.depts[d]; }) : [r.team]).forEach(function (d) { add({ t: 'walk', dept: d }, 'Walk the floor: ' + (d === 'all' ? 'whole office' : E.unit(S, d).en)); });   /* v0.9: a Small office is one walk */
     else if (r.k === 'one') {
-      var who = r.who === 'reports' ? E.directReports(S) : /^team:/.test(r.who) ? deptMembers(S, r.who.slice(5)).filter(function (p) { return p.id !== 'ceo'; }) : [S.people[String(r.who).replace(/^p:/, '')]];
+      var who = r.who === 'reports' ? E.directReports(S) : /^team:/.test(r.who) ? deptMembers(S, r.who.slice(5)).filter(function (p) { return !E.isMe(S, p); }) : [S.people[String(r.who).replace(/^p:/, '')]];
       who.filter(function (p) { return p && working(p) && p.status !== 'gone'; }).forEach(function (p) {
         var b = { t: 'one', pid: p.id };
         if (r.topic && r.topic !== 'usual') { var f = D.TOPICS.filter(function (x) { return x.id === r.topic; })[0]; b.topic = r.topic === 'grow' ? { k: 'grow', v: 'grow', label: 'Develop yourself' } : { k: 'dash', v: r.topic, label: f ? f.en : r.topic }; }
