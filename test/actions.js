@@ -307,7 +307,7 @@ assert(/worn down/.test(E.canPlace(V, { t: 'relax' }, freeAt).err || ''), 'N4: t
 assert(E.alerts(V).some(function (a) { return /17 of 20 blocks usable/.test(a.text); }), 'N4: the warning shows it');
 E.clearWeek(V); vc.stress = 10; week(V); assert(V.usable === 20, 'N4: a calm week gives the blocks back');
 // N5 skip-level choices
-var skipP = E.people(V).filter(function (p) { var m = E.mgrOf(V, p); return m.id !== 'ceo' && E.working(m) && E.working(p); })[0], skipM = E.mgrOf(V, skipP);
+var skipP = E.people(V).filter(function (p) { var m = E.mgrOf(V, p); return m.id !== 'ceo' && E.working(m) && E.working(p) && m.status === 'active' && p.status === 'active'; })[0], skipM = E.mgrOf(V, skipP);   /* v0.13: a pair that is not on notice (people leave in different weeks now) */
 skipM.traits = ['ego']; skipM.trustCeo = 60; E.clearWeek(V); assert(E.setBlock(V, 0, { t: 'one', pid: skipP.id }));
 assert(E.skipMgrs(V, [skipP.id]).join() === skipM.id, 'N5: the manager in between is found'); week(V);
 assert(skipM.skipWeek === V.week - 1 && skipM.trustCeo < 60, 'N5 alone: the manager noticed');

@@ -290,7 +290,9 @@
     else eff = .6 * mgrEff(S, m) + .4 * p.trustMgr / 100;
     return .86 + .28 * eff;
   }
-  function effortMult(S, p) {
+  /* v0.13: effort comes from the hidden people engine (T1, src/engine-theory.js). The v0.12 formula stays for the player's own record and as a fallback. */
+  function effortMult(S, p) { return E.effort13 && !isMe(S, p) ? E.effort13(S, p) : effortOld(S, p); }
+  function effortOld(S, p) {
     var x = 1 + (p.d.c - 50) / 400 + (p.morale - 60) / 250 - Math.max(0, p.stress - 65) / 200;
     if (has(p, 'dedicated')) x += .04; if (has(p, 'easygoing')) x -= .04; if (has(p, 'gogetter')) x += .03;
     if (has(p, 'slacker') && !p.observed) x -= .08;
@@ -439,7 +441,7 @@
   }
   function knows(S, p) { return !!S.upgrades.hris || p.k >= .5; }
   function shownStress(S, p) {
-    if (has(p, 'krengjai') && p.trustCeo < 55 && !S.upgrades.hris) return Math.round(p.stress * .55);
+    if (has(p, 'krengjai') && (E.jInterOf13 ? E.jInterOf13(p) : p.trustCeo) < 55 && !S.upgrades.hris) return Math.round(p.stress * .55);
     return Math.round(p.stress);
   }
   /* people compare the whole package with the market, not the salary alone */
@@ -572,7 +574,7 @@
     var q = S.pos && S.pos[S.playerSeat || 'ceo']; return (q && q.holder) || 'ceo'; }
   function me(S) { return S.people[meId(S)]; }
   function isMe(S, x) { return (x && typeof x === 'object' ? x.id : x) === meId(S); }
-  E.meId = meId; E.me = me; E.isMe = isMe;
+  E.meId = meId; E.me = me; E.isMe = isMe; E.effortOld13 = effortOld;
   E.deptCoh = deptCoh; E.deptAlign = deptAlign; E.teamMult = teamMult; E.mgrEff = mgrEff; E.ceoEff = ceoEff; E.mgrMult = mgrMult; E.effortMult = effortMult;
   E.taskOdds = taskOdds; E.taskQuality = taskQuality; E.momentScore = momentScore; E.eventCast = eventCast; E.eventOdds = eventOdds;
   E.reveal = reveal; E.revealText = revealText; E.knows = knows; E.shownStress = shownStress; E.payGap = payGap; E.addUnc = addUnc; E.applyFx = applyFx; E.fxText = fxText;

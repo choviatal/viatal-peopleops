@@ -237,7 +237,7 @@
     if (!topic || !working(p)) return;
     var m = { ic: 'one', pid: p.id }, e, sh;
     if (topic.k === 'dash') {
-      if (has(p, 'krengjai') && p.trustCeo < 55) { log(S, 'insight', 'On ' + String(D.FOCUS_NAME[topic.v]).toLowerCase() + ', ' + p.name + ' says everything is fine. You are not sure it is.', m); return; }
+      if (has(p, 'krengjai') && (E.jInterOf13 ? E.jInterOf13(p) : p.trustCeo) < 55) { log(S, 'insight', 'On ' + String(D.FOCUS_NAME[topic.v]).toLowerCase() + ', ' + p.name + ' says everything is fine. You are not sure it is.', m); return; }
       var x = E.insightOn(S, topic.v, { p: p }); if (!x) return;
       S.insights.push({ w: S.week, key: topic.v, x: x, via: 'your 1:1 with ' + p.name }); if (S.insights.length > 60) S.insights.shift();
       log(S, 'insight', D.FOCUS_NAME[topic.v] + ', from ' + p.name + ': ' + x, m); return;

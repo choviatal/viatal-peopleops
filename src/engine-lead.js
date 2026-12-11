@@ -5,7 +5,15 @@
   'use strict';
   var D = root.PO_DATA || require('./data.js');
   var E = root.PO || require('./engine-core.js');
-  function rnd(S) { return E.rnd(S); }
+  /* v0.13 has its own random stream, seeded from the game seed. It is the game's randomness (same seed, same game) but it leaves the older
+     stream exactly as it was, so everything v0.12 rolled still rolls the same way. */
+  E.rnd13 = function (S) {
+    if (S.rs13 == null) S.rs13 = ((S.seed | 0) ^ 0x13C0FFEE) | 0;
+    S.rs13 = (S.rs13 + 0x6D2B79F5) | 0; var t = S.rs13;
+    t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  function rnd(S) { return E.rnd13(S); }
 
   /* game values: weeks from order to ready */
   E.LEAD13 = {

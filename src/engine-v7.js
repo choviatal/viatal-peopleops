@@ -269,7 +269,7 @@
   function headFig(S, key, p) {
     var K = E.KNOW[key], tv = K.get(S), L = sk(p, K.skill), v = tv, q = L >= 3 ? 'clear' : 'rough';
     if (q === 'rough') v = tv * (1 + (rnd(S) - .5) * .24 * (rnd(S) < .25 ? 2.5 : 1));
-    if (has(p, 'krengjai') && p.trustCeo < 55 && K.bad) v = K.bad > 0 ? v * .75 : v * 1.12;
+    if (has(p, 'krengjai') && (E.jInterOf13 ? E.jInterOf13(p) : p.trustCeo) < 55 && K.bad) v = K.bad > 0 ? v * .75 : v * 1.12;
     return { v: v, q: q };
   }
   E.figText = function (key, k) {
@@ -300,7 +300,7 @@
       if (!p) { rows.push({ d: d, none: true }); log(S, 'insight', 'Management meeting: nobody reports for ' + u + '. No head is in the seat.', { ic: 'meeting', meet: d }); return; }
       var figs = [];
       Object.keys(E.KNOW).forEach(function (key) { if (E.KNOW[key].team !== d) return; var f = headFig(S, key, p); setKnown(S, key, f.v, f.q, 'meeting', p.id); figs.push(E.figText(key, S.known[key])); });
-      var fine = has(p, 'krengjai') && p.trustCeo < 55, talks = E.teamTalks(S, p), news = [];
+      var fine = has(p, 'krengjai') && (E.jInterOf13 ? E.jInterOf13(p) : p.trustCeo) < 55, talks = E.teamTalks(S, p), news = [];
       if (talks && !fine) {
         var ms = deptMembers(S, d).filter(function (m) { return m.id !== p.id && working(m) && m.status !== 'gone'; }), ch = .25 + .1 * Math.max(sk(p, 'int'), sk(p, 'com'));
         var hid = ms.filter(function (m) { return m.traits.some(function (t) { return m.seen.indexOf(t) < 0; }); });
