@@ -2,7 +2,7 @@
 'use strict';
 var D = require('../src/data.js');
 var E = require('../src/engine-core.js');
-require('../src/engine-week.js'); require('../src/engine-hub.js'); require('../src/engine-insight.js'); require('../src/engine-more.js'); require('../src/engine-v5.js'); require('../src/engine-v6.js'); require('../src/engine-v7.js'); require('../src/engine-v8.js'); require('../src/engine-v9.js'); require('../src/engine-v10.js');
+require('../src/engine-week.js'); require('../src/engine-hub.js'); require('../src/engine-insight.js'); require('../src/engine-more.js'); require('../src/engine-v5.js'); require('../src/engine-v6.js'); require('../src/engine-v7.js'); require('../src/engine-v8.js'); require('../src/engine-v9.js'); require('../src/engine-v10.js'); ['engine-lead.js', 'engine-theory.js', 'engine-people13.js', 'engine-report13.js'].forEach(function (f13) { try { require('../src/' + f13); } catch (e13) { if (e13.code !== 'MODULE_NOT_FOUND') throw e13; } });   /* v0.13 rule files */
 
 var B = require('./bots.js'), nothing = B.nothing, autopilot = B.autopilot, casual = B.casual, sensible = B.sensible, builder = B.builder;
 

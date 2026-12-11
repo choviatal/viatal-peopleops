@@ -351,7 +351,11 @@
   var hire10s = E.hire;
   E.hire = function (S) {
     var r = hire10s.apply(this, arguments);
-    if (r && r.ok && !S.legacy9) { var p = S.people[r.pid]; if (p) { p.sick = Math.max(p.sick || 0, 1); p.offWhy = 'start'; E.refreshLoads(S); E.log(S, 'info', p.name + ' starts in week ' + (S.week + 1) + '.', { ic: 'userplus', pid: p.id }); } }
+    if (r && r.ok && !S.legacy9) { var p = S.people[r.pid]; if (p) {
+      /* v0.13 lead times: the first day follows the notice at their old job. Staff 1 week, senior 1 to 3, manager 2 to 4 (game random generator) */
+      var q13 = E.posOf(S, p), wk13 = E.hireLead13 ? E.hireLead13(S, q13 ? q13.lvl : p.lvl) : 1;
+      p.sick = Math.max(p.sick || 0, wk13); p.offWhy = 'start'; p.startW13 = S.week + p.sick; p.offerW13 = S.week; E.refreshLoads(S);
+      E.log(S, 'info', p.name + ' starts in week ' + p.startW13 + (wk13 > 1 ? ', after ' + wk13 + ' weeks of notice at their old job.' : '.'), { ic: 'userplus', pid: p.id }); } }
     return r;
   };
 

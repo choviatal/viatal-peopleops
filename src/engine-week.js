@@ -994,6 +994,7 @@
     if (S.week >= (S.len || 52)) { S.over = { why: S.len === 12 ? 'quarter' : 'year', week: S.week, score: E.score(S) }; log(S, 'good', S.len === 12 ? 'Your twelve weeks are complete.' : 'Year one is complete.'); return; }
     E.stressCut(S);
     S.week++;
+    if (E.leadDue13) E.leadDue13(S);          /* v0.13: orders that are ready this week start working now */
     E.planWeek(S);
   };
 
@@ -1151,6 +1152,7 @@
   E.canBuy = function (S, id, l) {
     var u = D.UPGRADE[id]; l = l || 'hq';
     if (upg(S, id, l)) return { err: 'Already installed' };
+    var on13 = E.ordered13 ? E.ordered13(S, 'up', id, l) : null; if (on13) return { err: 'On order: ready in week ' + on13.ready };
     if (u.req) for (var i = 0; i < u.req.length; i++) if (!S.upgrades[u.req[i]]) return { err: 'Needs ' + D.UPGRADE[u.req[i]].en + ' first' };
     if (u.reqPractice && tierOf(S, u.reqPractice) < 2) return { err: 'Needs the practice ' + D.SKILL[u.reqPractice].practice.en + ' (Trained)' };
     if (u.loc && (u.minOffice || 0) > loc(S, l).office) return { err: 'Needs a ' + D.OFFICES[u.minOffice].en.toLowerCase() + ' or bigger: there is no room for it here' };
@@ -1160,11 +1162,22 @@
   E.buyUpgrade = function (S, id, l) {
     l = l || 'hq'; var chk = E.canBuy(S, id, l); if (chk.err) return chk;
     var u = D.UPGRADE[id]; S.cash -= u.cost; S.wkAcc.oneoff = (S.wkAcc.oneoff || 0) + u.cost;
+    /* v0.13 lead times: paid now, working (and costing its upkeep) from the ready week; an order cannot be cancelled */
+    var lead = E.leadOf13 ? E.leadOf13(S, 'up', id) : 0, where = u.loc && l !== 'hq' ? ' at ' + E.locName(S, l) : '';
+    if (lead > 0) {
+      E.order13(S, { k: 'up', id: id, l: l, w: S.week, ready: S.week + lead, cost: u.cost });
+      log(S, 'money', 'Ordered' + where + ': ' + u.en + ' (' + money(u.cost) + '). Ready in week ' + (S.week + lead) + '; ' + money(u.upkeep) + ' a month from then.');
+      return { ok: true, ready: S.week + lead };
+    }
+    E.installUpgrade13(S, id, l);
+    log(S, 'money', 'Installed' + where + ': ' + u.en + ' (' + money(u.cost) + ', then ' + money(u.upkeep) + ' a month).');
+    return { ok: true };
+  };
+  E.installUpgrade13 = function (S, id, l) {
+    var u = D.UPGRADE[id]; l = l || 'hq';
     if (u.loc) loc(S, l).up[id] = true; else S.upgrades[id] = true;
     E.refreshLoads(S);
     if (id === 'hris') people(S).forEach(function (p) { p.k = Math.max(p.k, .5); });
-    log(S, 'money', 'Installed' + (u.loc && l !== 'hq' ? ' at ' + E.locName(S, l) : '') + ': ' + u.en + ' (' + money(u.cost) + ', then ' + money(u.upkeep) + ' a month).');
-    return { ok: true };
   };
   /* who people talk about for a vacant manager seat: visibility, not ability */
   E.buzz = function (S, posId) {

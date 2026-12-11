@@ -254,12 +254,24 @@
   E.moveCost = function (S, l) { var o = D.OFFICES[loc(S, l).office + 1]; return o ? (l === 'hq' ? o.move : Math.round(o.move / 2)) : 0; };
   E.canUpgradeOffice = function (S, l) {
     var L = loc(S, l); if (!D.OFFICES[L.office + 1]) return { err: 'Already the largest office' };
+    var on13 = E.ordered13 ? E.ordered13(S, 'office', null, l || 'hq') : null; if (on13) return { err: 'The move is booked for week ' + on13.ready };
     if (S.cash < E.moveCost(S, l)) return { err: 'Not enough cash' };
     return { ok: true };
   };
   E.upgradeOffice = function (S, l) {
     l = l || 'hq'; var chk = E.canUpgradeOffice(S, l); if (chk.err) return chk;
-    var L = loc(S, l), cost = E.moveCost(S, l); S.cash -= cost; S.wkAcc.oneoff = (S.wkAcc.oneoff || 0) + cost; L.office++;
+    var L = loc(S, l), cost = E.moveCost(S, l); S.cash -= cost; S.wkAcc.oneoff = (S.wkAcc.oneoff || 0) + cost;
+    /* v0.13 lead times: the move is paid on signing and happens in the ready week; the bigger rent starts then */
+    var lead = E.leadOf13 ? E.leadOf13(S, 'office', L.office + 1) : 0;
+    if (lead > 0) {
+      E.order13(S, { k: 'office', l: l, to: L.office + 1, w: S.week, ready: S.week + lead, cost: cost });
+      log(S, 'money', 'You sign for a ' + D.OFFICES[L.office + 1].en.toLowerCase() + (l !== 'hq' ? ' at ' + E.locName(S, l) : '') + ' (' + money(cost) + ' to move). The move is in week ' + (S.week + lead) + '; the new rent starts then.');
+      return { ok: true, ready: S.week + lead };
+    }
+    return E.moveOffice13(S, l, cost);
+  };
+  E.moveOffice13 = function (S, l, cost) {
+    l = l || 'hq'; var L = loc(S, l); L.office++;
     locPeople(S, l).forEach(function (p) {
       var m = has(p, 'stickler') || has(p, 'worrier') ? -1 : 2;
       p.morale = clamp(p.morale + m, 0, 100); p.glow += m;
@@ -272,6 +284,7 @@
   /* ---------- branch ---------- */
   E.canOpenBranch = function (S, cityIdx) {
     if (S.branch) return { err: 'You already run a branch. One is enough for year one.' };
+    var on13 = E.ordered13 ? E.ordered13(S, 'branch') : null; if (on13) return { err: 'A branch is being set up: it opens in week ' + on13.ready };
     var cheapest = Math.min.apply(null, D.BRANCH.cities.map(function (x) { return x.setup; })), cost = cityIdx == null ? cheapest : (D.BRANCH.cities[cityIdx] || D.BRANCH.cities[0]).setup;
     if (S.cash < cost) return { err: 'Not enough cash: opening costs ' + money(cost) };
     return { ok: true };
@@ -280,6 +293,17 @@
     var chk = E.canOpenBranch(S, cityIdx || 0); if (chk.err) return chk;
     var c = D.BRANCH.cities[cityIdx] || D.BRANCH.cities[0];
     S.cash -= c.setup; S.wkAcc.oneoff = (S.wkAcc.oneoff || 0) + c.setup;
+    /* v0.13 lead times: the set-up is paid now; the branch, its seats and its rent start in the ready week */
+    var lead = E.leadOf13 ? E.leadOf13(S, 'branch') : 0;
+    if (lead > 0) {
+      E.order13(S, { k: 'branch', city: cityIdx || 0, w: S.week, ready: S.week + lead, cost: c.setup });
+      log(S, 'event', 'You start setting up a branch in ' + c.en + ' (' + money(c.setup) + '). It opens in week ' + (S.week + lead) + '; rent of ' + money(c.rent) + ' a month starts then.');
+      return { ok: true, ready: S.week + lead };
+    }
+    return E.openBranchNow13(S, cityIdx);
+  };
+  E.openBranchNow13 = function (S, cityIdx) {
+    var c = D.BRANCH.cities[cityIdx] || D.BRANCH.cities[0];
     S.branch = { id: 'br1', city: c.en, en: c.en + ' branch', th: 'สาขา' + c.th, color: '#7A5C8E', tint: '#F2EDF5', opened: S.week, lastVisit: S.week,
       rent: c.rent, market: c.market, pay: c.pay, pool: c.pool, far: c.far, perk: c.perk, drawback: c.drawback };
     S.depts.br1 = { align: 50 };
@@ -291,7 +315,7 @@
       E.genCandidates(S, key);
     });
     E.genBusy(S); addUnc(S, 4);
-    log(S, 'event', 'You open a branch in ' + c.en + ' (' + money(c.setup) + ', then ' + money(c.rent) + ' a month in rent). Six seats to fill, and your practices to roll out there. It follows head office policies unless you set an exception.');
+    log(S, 'event', 'Your branch in ' + c.en + ' is open (' + money(c.setup) + ' paid, ' + money(c.rent) + ' a month in rent from now). Six seats to fill, and your practices to roll out there. It follows head office policies unless you set an exception.');
     return { ok: true };
   };
 

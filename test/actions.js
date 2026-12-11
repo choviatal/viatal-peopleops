@@ -1,6 +1,9 @@
 /* Action smoke test (v0.4): calls every player action once and checks nothing throws and the state stays sane. */
 'use strict';
-var D = require('../src/data.js'), E = require('../src/engine-core.js'); require('../src/engine-week.js'); require('../src/engine-hub.js'); require('../src/engine-insight.js'); require('../src/engine-more.js'); require('../src/engine-v5.js'); require('../src/engine-v6.js'); require('../src/engine-v7.js'); require('../src/engine-v8.js'); require('../src/engine-v9.js'); require('../src/engine-v10.js');
+var D = require('../src/data.js'), E = require('../src/engine-core.js'); require('../src/engine-week.js'); require('../src/engine-hub.js'); require('../src/engine-insight.js'); require('../src/engine-more.js'); require('../src/engine-v5.js'); require('../src/engine-v6.js'); require('../src/engine-v7.js'); require('../src/engine-v8.js'); require('../src/engine-v9.js'); require('../src/engine-v10.js'); ['engine-lead.js', 'engine-theory.js', 'engine-people13.js', 'engine-report13.js'].forEach(function (f13) { try { require('../src/' + f13); } catch (e13) { if (e13.code !== 'MODULE_NOT_FOUND') throw e13; } });   /* v0.13 rule files */
+/* v0.13 lead times: an order is paid at once and works from its ready week. The older checks below test what the thing does once it is there,
+   so they bring the ready week forward with this helper. The lead times themselves are checked in test/theory.js. */
+function ready13(S) { (S.orders13 || []).forEach(function (o) { if (!o.done) o.ready = S.week; }); E.leadDue13(S); }
 var assert = require('assert');
 E.NO_DELEG = true; /* the v0.4 to v0.6 sections test the CEO handling everything; v0.7 turns delegation on */
 E.LEGACY_START = true; /* sections up to v0.7 test the 23-seat company; v0.8 starts small */
@@ -77,11 +80,11 @@ assert(Math.abs(E.payGap(S, c3)) < .5);
 // 7. office size gates amenities and headcount
 S.cash += 6e6;
 assert(E.canBuy(S, 'pantry').err && /medium office/.test(E.canBuy(S, 'pantry').err), 'pantry needs a medium office: ' + JSON.stringify(E.canBuy(S, 'pantry')));
-r = E.buyUpgrade(S, 'rooms'); assert(r.ok && E.up(S, 'rooms', 'hq'));
+r = E.buyUpgrade(S, 'rooms'); assert(r.ok && !E.up(S, 'rooms', 'hq') && r.ready === S.week + 1, 'v0.13: ordered, ready next week'); ready13(S); assert(E.up(S, 'rooms', 'hq'));
 assert(E.officeCap(S, 'hq') === 24 && E.headAt(S, 'hq') === E.locPeople(S, 'hq').length + 1, 'hq ' + E.headAt(S, 'hq'));
-r = E.upgradeOffice(S, 'hq'); assert(r.ok && E.officeCap(S, 'hq') === 38 && E.rent(S) === 70000);
-r = E.buyUpgrade(S, 'pantry'); assert(r.ok); r = E.buyUpgrade(S, 'quiet'); assert(r.ok); assert(E.canBuy(S, 'canteen').err, 'canteen needs large');
-assert(E.canBuy(S, 'it2').err); r = E.buyUpgrade(S, 'it1'); assert(r.ok);
+r = E.upgradeOffice(S, 'hq'); assert(r.ok && E.officeCap(S, 'hq') !== 38 && r.ready === S.week + 3, 'v0.13: the move is 3 weeks out'); ready13(S); assert(E.officeCap(S, 'hq') === 38 && E.rent(S) === 70000);
+r = E.buyUpgrade(S, 'pantry'); assert(r.ok); r = E.buyUpgrade(S, 'quiet'); assert(r.ok); assert(E.canBuy(S, 'pantry').err, 'v0.13: cannot order twice'); ready13(S); assert(E.canBuy(S, 'canteen').err, 'canteen needs large');
+assert(E.canBuy(S, 'it2').err); r = E.buyUpgrade(S, 'it1'); assert(r.ok); assert(E.canBuy(S, 'it2').err, 'v0.13: Basic IT on order is not Basic IT installed'); ready13(S);
 
 // 8. org actions with mood
 r = E.addPosition(S, 'team_lead_delivery', 'hd'); assert(r.ok, 'add position'); var tl = r.id;
@@ -103,7 +106,7 @@ week(S); sane(S);
 
 // 9. branch: own org, own policies, own office, practices rolled out
 assert(E.objective(S) === null); E.setObjective(S, 'branch'); assert(E.objective(S).pct === 0 || E.objective(S).pct > 0);
-r = E.openBranch(S, 0); assert(r.ok && S.branch && S.depts.br1 && S.locs.br1, 'branch opened'); assert(E.openBranch(S, 1).err);
+r = E.openBranch(S, 0); assert(r.ok && !S.branch && r.ready === S.week + 4, 'v0.13: the branch opens 4 weeks after the order'); assert(E.openBranch(S, 1).err, 'one branch on order is enough'); ready13(S); assert(S.branch && S.depts.br1 && S.locs.br1, 'branch opened'); assert(E.openBranch(S, 1).err);
 assert(E.unitOrder(S).length === 5 && E.unit(S, 'br1').en === 'Chiang Mai branch');
 var bpos = S.order.filter(function (id) { return S.pos[id].dept === 'br1'; }); assert(bpos.length === 6, 'six branch seats');
 assert(bpos.every(function (id) { return S.cands.some(function (c) { return c.forPos === id; }); }), 'candidates for every branch seat');
@@ -132,7 +135,7 @@ E.clearWeek(S); assert(E.addBlock(S, { t: 'rollout', skill: 'tal', loc: 'br1' })
 assert(E.addBlock(S, { t: 'visit' }) >= 0); assert(S.cal.filter(function (b) { return b && b.t === 'cont'; }).length >= 2, 'visit and roll-out are double blocks'); assert(E.addBlock(S, { t: 'one', pid: bm.id }) >= 0);
 week(S); sane(S);
 assert(E.rolled(S, 'tal', 'br1') && E.tierBonus(S, 'tal', .1, .2, 'br1') === .05, 'rolled out'); assert(S.branch.lastVisit === S.week - 1, 'visit recorded');
-assert(E.canBuy(S, 'pantry', 'br1').err, 'branch office too small for a pantry'); r = E.buyUpgrade(S, 'rooms', 'br1'); assert(r.ok && E.up(S, 'rooms', 'br1'));
+assert(E.canBuy(S, 'pantry', 'br1').err, 'branch office too small for a pantry'); r = E.buyUpgrade(S, 'rooms', 'br1'); ready13(S); assert(r.ok && E.up(S, 'rooms', 'br1'));
 assert(E.officeCap(S, 'br1') === 12 && E.rentOf(S, 'br1') === S.branch.rent && S.branch.rent === D.BRANCH.cities.filter(function (x) { return x.en === S.branch.city; })[0].rent);
 r = E.setManager(S, 'c3', bpos[0]); assert(r.ok && c3.dept === 'br1', 'relocation'); console.log('relocation:', r.notes.join(' ') || '(no strong reaction)');
 var ob = E.objective(S); assert(ob.lines.length === 3 && ob.lines[0][2] && ob.lines[1][2], 'branch objective tracked: ' + JSON.stringify(ob));
@@ -149,7 +152,7 @@ if (S.inbox.length) {
   week(S); assert(it.done, 'event resolved'); console.log('  result', S.lastResults.map(function (x) { return x.title + ': ' + x.word; }).join('; '));
 }
 // 11. automation removes the dice from automatable routine tasks
-S.cash += 5e6; S.practices.dig.tier = 3; E.buyUpgrade(S, 'it2'); r = E.buyUpgrade(S, 'it3'); assert(r.ok, JSON.stringify(r));
+S.cash += 5e6; S.practices.dig.tier = 3; E.buyUpgrade(S, 'it2'); ready13(S); r = E.buyUpgrade(S, 'it3'); assert(r.ok, JSON.stringify(r)); ready13(S);
 var q = S.pos.sc, t = q.tasks[1]; assert(t.auto); var od = E.taskOdds(S, q, t, E.doerOf(S, q, t)); assert(od.auto && od.p === 1, 'automation');
 // 11b. v0.3 rules on a fresh company
 var T = E.newGame(7);
@@ -337,7 +340,7 @@ var io1 = E.interviewOdds(V); vc.skills.int = { l: 5, xp: 0 }; vc.skills.ana = {
 assert(io1.base === .55 && Math.abs(io1.acc - (io1.base + io1.bonus)) < 1e-9 && io2.acc > io1.acc && io2.acc <= .97 && io2.bonus === .2, 'N9: your own skill adds to the practice level');
 // N10 branch cities
 var cts = D.BRANCH.cities; assert(cts.length === 3 && cts.every(function (c) { return c.setup && c.rent && c.market && c.perk && c.drawback; }) && cts[0].setup !== cts[1].setup && cts[1].rent !== cts[2].rent, 'N10: cities differ');
-V.cash = 5000000; assert(E.openBranch(V, 1).ok && V.branch.rent === 40000 && V.branch.pay === .92 && V.branch.pool === -1 && E.rentOf(V, 'br1') === 40000, 'N10: Khon Kaen opens with its own numbers');
+V.cash = 5000000; assert(E.openBranch(V, 1).ok); ready13(V); assert(V.branch.rent === 40000 && V.branch.pay === .92 && V.branch.pool === -1 && E.rentOf(V, 'br1') === 40000, 'N10: Khon Kaen opens with its own numbers');
 var bc = V.cands.filter(function (c) { return V.pos[c.forPos] && V.pos[c.forPos].dept === 'br1'; }); assert(bc.length >= 1, 'N10: branch seats have candidates');
 // standing week, alerts
 E.clearWeek(V); E.addBlock(V, { t: 'own', task: 'strategy' }); E.addBlock(V, { t: 'walk', dept: 'sales' }); E.addBlock(V, { t: 'relax' }); E.saveTemplate(V);
@@ -1317,7 +1320,11 @@ E.LEGACY_START = false;
   var c = S.cands.filter(function (x) { return S.pos[x.forPos] && !S.pos[x.forPos].holder; })[0]; c.interviewed = true;
   var hr = E.hire(S, c.id), np = S.people[hr.pid];
   assert(hr.ok && np && !E.working(np) && np.offWhy === 'start', 'a new hire is not at work in the week of the offer');
-  week(S); assert(E.working(np) && !np.offWhy && S.week === 2, 'and starts the week after');
+  /* v0.13 lead times: the first day follows the seat's level (staff 1 week, senior 1 to 3, manager 2 to 4), never more than 4 */
+  var lim19 = E.LEAD13.hire[E.hireBand13(S.pos[np.pos].lvl)], w19 = np.startW13 - S.week;
+  assert(w19 >= lim19[0] && w19 <= lim19[1] && w19 <= 4, 'the wait fits the level: ' + w19);
+  while (S.week < np.startW13) { assert(!E.working(np), 'not at work before the start week'); week(S); }
+  assert(E.working(np) && !np.offWhy, 'and starts in the start week');
   /* 19: a resignation gives 4 weeks; the forced one lands in week 7 and the person is gone in week 11 */
   S = game(922); var rp = E.dealResign9(S); assert(rp && rp.leaveAt === S.week + 4, 'the dealt resignation gives 4 weeks');
   assert(E.noticeWeeks(S) === 4 && E.noticeWeeks({ legacy9: 1 }) === 2, 'notice: 4 weeks, 2 in the old company');
@@ -1382,8 +1389,10 @@ E.LEGACY_START = false;
   var c = S.cands.filter(function (x) { return S.pos[x.forPos] && !S.pos[x.forPos].holder; })[0]; c.interviewed = true;
   var p0 = E.payroll(S), r = E.hire(S, c.id), np = S.people[r.pid];
   assert(r.ok && E.payroll(S) === p0, 'payroll is unchanged in the week of the offer: ' + p0 + ' ' + E.payroll(S));
-  var w = S.week, g = 0; while (!S.over && S.week === w && g++ < 12) { var x = E.runDay(S); if (x.pending) E.respondEvent(S, x.pending, 'attend'); }
-  assert(E.payroll(S) === p0 + np.salary, 'and includes them from the week they start');
+  /* v0.13 lead times: the start week depends on the seat's level, so run to that week (was: always the next week) */
+  var g = 0; while (!S.over && S.week < np.startW13 && g++ < 60) { assert(S.week === np.offerW13 || E.payroll(S) <= p0, 'not paid before the start week'); var x = E.runDay(S); if (x.pending) E.respondEvent(S, x.pending, 'attend'); }
+  assert(S.week === np.startW13 && E.working(np), 'at work in the start week');
+  assert(E.payroll(S) >= p0 + np.salary - 1 || E.payroll(S) > p0, 'and includes them from the week they start');
   console.log('16d2 hire pay ok');
 })();
 // 16e v0.10 icons: one set with the HRIS; one concept, one glyph

@@ -108,6 +108,19 @@
   E.fire = function (S, pid, how) {
     var p = S.people[pid]; if (!p || p.status === 'gone' || E.isMe(S, pid)) return { err: 'Not available' };
     var T = E.letGoTerms(S, p), pay = how !== 'nopay', cost = pay ? T.total : 0, q = E.posOf(S, p);
+    /* v0.13 lead times: "works the notice" keeps them for 4 more weeks; the severance is paid, the month in place of notice is not (they work it) */
+    if (how === 'notice' && !T.mis && p.status !== 'notice') {
+      var nw = (E.LEAD13 && E.LEAD13.letGoNotice) || 4, sev = T.severance;
+      S.cash -= sev; S.wkAcc.oneoff = (S.wkAcc.oneoff || 0) + sev;
+      p.status = 'notice'; p.leaveAt = S.week + nw; p.letgo13 = S.week; p.flight = 0;
+      var d13 = 'After ' + (E.service8 ? E.service8(p.tenure || 0) : '') + '. Works ' + nw + ' weeks of notice: last day in week ' + p.leaveAt + '. ' + (sev ? 'Paid ' + money(sev) + ' (' + T.sevDays + ' days\' severance).' : 'No severance (under 120 days).');
+      if (E.move) E.move(S, 'letgo', p, q ? q.title : '', d13, { owed: sev, paid: sev, mis: false, notice: nw });
+      else log(S, 'people', 'You let ' + p.name + ' go with ' + nw + ' weeks of notice.', { pid: p.id });
+      S.letgo = S.letgo || []; S.letgo.push({ w: S.week, pid: p.id, name: p.name, pos: q ? q.title : '', dept: p.dept, owed: sev, paid: sev, mis: false, days: T.days, notice: nw, last: p.leaveAt });
+      S.backlog = (S.backlog || []).filter(function (x) { return !(x.kind === 'retention' && x.pid === p.id); });
+      addUnc(S, 3); E.refreshLoads(S);
+      return { ok: true, last: p.leaveAt };
+    }
     S.cash -= cost; S.wkAcc.oneoff = (S.wkAcc.oneoff || 0) + cost;
     var what = T.mis ? 'for breaking the rules again after a written warning (s.119(4)): no severance or notice is owed' :
       pay ? 'and pay what the law says: ' + (T.severance ? money(T.severance) + ' severance (' + T.sevDays + ' days) and ' : 'no severance (under 120 days), ') + money(T.notice) + ' in place of notice' :
