@@ -31,7 +31,8 @@
 .dock12 { position: fixed; z-index: 25; top: calc(var(--top-h) + 12px); right: 14px; bottom: 14px; width: 344px; pointer-events: none; display: flex; flex-direction: column; justify-content: flex-start; }
 .dock12.on { top: 14px; }
 .dock12 .runp { position: relative; top: auto; right: auto; bottom: auto; width: 100%; max-height: 100%; border-left: 0; border: 1px solid var(--rule); border-top: 3px solid var(--gold); border-radius: 16px; overflow: hidden; box-shadow: 0 24px 50px -26px rgba(0, 0, 0, .55); }
-.pitch12 { position: fixed; z-index: 95; right: 12px; bottom: 12px; padding: 5px 12px; border-radius: 12px; background: var(--ink); color: var(--gold); font: 600 12px var(--mono); letter-spacing: .04em; pointer-events: none; box-shadow: 0 8px 20px -10px rgba(0, 0, 0, .6); }
+#root > .pitch12 { pointer-events: none; }   /* v0.13: the label never takes a tap meant for what is under it */
+.pitch12 { position: fixed; z-index: 85; right: 12px; bottom: 12px; padding: 5px 12px; border-radius: 12px; background: var(--ink); color: var(--gold); font: 600 12px var(--mono); letter-spacing: .04em; pointer-events: none; box-shadow: 0 8px 20px -10px rgba(0, 0, 0, .6); }
 html.no-office12 #office12 { display: none; }
 @media (max-width: 900px), (pointer: coarse) {
   .win12 { position: relative; left: auto; right: auto; top: auto; bottom: auto; flex: 1; min-height: 0; border-radius: 0; box-shadow: none; animation: none; }

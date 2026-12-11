@@ -27,7 +27,7 @@
       wPromise: .5, wProc: .3, wFollow: .2,           /* I = promise record, fair rules, the manager's follow-through */
       vFloor: .3, vOffer: .5, vMotivator: .1,         /* V = floor + what is on offer for this person's driver + motivators */
       base: .7, core: .5, lo: .7, hi: 1.2,            /* effort = base + core x (E x I x V)^(1/3) + the older modifiers */
-      rewStart: .42, rewDecay: .25, rewJob: .06, rewHead: .1,   /* what the job and a good head offer without the player */
+      rewStart: .42, rewDecay: .25, rewJob: .06, rewHead: .14,   /* what the job and a good head offer without the player */
       dayOff: .8                                      /* a day off: four days of work that week */
     },
     T2: {
@@ -47,12 +47,14 @@
       morale: 60                                       /* comfort removes a drag: morale above this adds no effort */
     }
   };
+  /* what ships with the game: ids, weights and the lenses each theory shows up in. Names, sources and formulas are in src/theory-registry.js,
+     which is read by the docs script and the tests only and is never sent to a player. */
   E.THEORY = {
-    T1: { id: 'T1', weights: W.T1, lenses: ['deleg', 'dev', 'fair'], variables: ['effE', 'effI', 'effV', 'target', 'promises'] },
-    T2: { id: 'T2', weights: W.T2, lenses: ['rel', 'fair'], variables: ['jDist', 'jProc', 'jInter', 'peer', 'cases'] },
-    T3: { id: 'T3', weights: W.T3, lenses: ['judge', 'dev'], variables: ['motive', 'motiveSeen'] },
-    T4: { id: 'T4', weights: W.T4, lenses: ['judge', 'rel'], variables: ['hyg', 'motivator'] },
-    T5: { id: 'T5', deferred: true, weights: {}, lenses: [], variables: [] }
+    T1: { id: 'T1', weights: W.T1, lenses: ['deleg', 'dev', 'fair'] },
+    T2: { id: 'T2', weights: W.T2, lenses: ['rel', 'fair'] },
+    T3: { id: 'T3', weights: W.T3, lenses: ['judge', 'dev'] },
+    T4: { id: 'T4', weights: W.T4, lenses: ['judge', 'rel'] },
+    T5: { id: 'T5', deferred: true, weights: {}, lenses: [] }
   };
 
   /* a fixed "random" number from a seed and a key: for old saves, so the game's own random sequence is not touched */
@@ -176,10 +178,10 @@
   };
   E.promiseRecord13 = function (kept, broken) { return (kept + 1) / (kept + broken + 2); };
   function recordOf(p) { var k = 0, b = 0; (p.promises || []).forEach(function (x) { if (x.state === 'kept') k++; else if (x.state === 'broken') b++; }); return E.promiseRecord13(k, b); }
-  /* how reliably this person's manager does what they said: the player's record on all promises, or a head's own effectiveness */
+  /* mgrFollowThrough: how reliably this person's manager does what they said. For the player: the record on all promises. For a head: the share of their own items closed on time. */
   E.follow13 = function (S, p) {
     var m = E.mgrOf(S, p); if (!m || E.isMe(S, m)) { var T = S.th13 || { pk: 0, pb: 0 }; return E.promiseRecord13(T.pk || 0, T.pb || 0); }
-    return working(m) ? clamp(E.mgrEff(S, m), 0, 1) : .3;
+    return working(m) ? clamp(m.lastRate == null ? E.mgrEff(S, m) : m.lastRate, 0, 1) : .3;   /* a head: the share of their own work that landed on time last week */
   };
   E.eff13 = function (S, p) {
     if (!p || p.jDist == null) return;

@@ -158,7 +158,9 @@ function with13(o, base) {
     });
     var buy0 = E.canBuy;
     if (o.comfort === 'none') E.canBuy = function (S2, id) { return COMFORT[id] ? { err: 'not for this bot' } : buy0.apply(this, arguments); };
-    try { (base || sensible)(S); } finally { E.canBuy = buy0; }
+    var pol0 = {};
+    if (o.ask) ['togglePolicy', 'setPolicy', 'setBenefit'].forEach(function (f) { pol0[f] = E[f]; E[f] = function (S2) { var r = E.consult13.apply(null, [S2, f].concat(Array.prototype.slice.call(arguments, 1))); return r.err ? r : true; }; });
+    try { (base || sensible)(S); } finally { E.canBuy = buy0; Object.keys(pol0).forEach(function (f) { E[f] = pol0[f]; }); }
     if (o.office && S.week >= 2 && S.cash > 900000 && E.canUpgradeOffice && !E.canUpgradeOffice(S, 'hq').err && !(S.orders13 || []).some(function (q) { return q.k === 'office'; }) && !S.office13) { if (E.upgradeOffice(S, 'hq')) S.office13 = 1; }
     if (o.it && !S.upgrades.it1 && S.cash > 400000 && !E.canBuy(S, 'it1').err) E.buyUpgrade(S, 'it1');
     if (o.comfort === 'all') Object.keys(COMFORT).forEach(function (u) { if (!E.up(S, u, 'hq') && S.cash > 500000 && !E.canBuy(S, u).err) E.buyUpgrade(S, u); });
@@ -186,4 +188,4 @@ module.exports.explainer = with13({ news: 'explain' }); module.exports.messenger
 module.exports.byBook = with13({ cases: 'book' }); module.exports.caseByCase = with13({ cases: 'case' }); module.exports.caseSilent = with13({ cases: 'silent' });
 /* the two styles that must both win: close to the people, or through the heads */
 module.exports.handsOn = with13({ promise: 'keep', news: 'explain', answer: 'match', cases: 'case', target: 1 });
-module.exports.delegating = with13({ news: 'short', answer: 'match', cases: 'book' }, builder);
+module.exports.delegating = with13({ news: 'short', ask: 1 }, builder);   /* works through the heads, asks the team before a change, tells news in a short announcement */

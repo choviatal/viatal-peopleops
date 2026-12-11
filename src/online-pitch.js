@@ -35,7 +35,7 @@
       '<button class="btn" data-act="closeDlg">Keep playing</button><button class="btn" data-act="pitchAgain">' + AGAIN + '</button><button class="btn primary" data-act="pitchExit">Exit pitch mode</button>');
   };
   U.ACT.pitchAgain = function () { location.reload(); };
-  U.ACT.tutSkip = function () { UI.dlg = null; render(); };   /* the tutorial can still be opened; closing it keeps nothing on the device */
+  U.ACT.tutSkip = function () { UI.dlg = U.state.objective ? null : { type: 'objective' }; render(); };   /* the tutorial can still be opened; closing it keeps nothing on the device. A new game goes on to its objective, as a tester's does */
   U.ACT.pitchExit = function () { location.href = '/admin'; };
 
   var shell = U.shell;

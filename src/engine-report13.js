@@ -73,9 +73,6 @@
     if (dq.length) F.fair.push({ k: 'dayoff13', n: dq.length, t: pl(dq.length, 'request', 'requests') + ' for a day off: ' + of('dayoffLost').length + ' got no answer.', refs: dq.map(function (e) { return ref(e, nm(S, e.pid) + ' asked for a day off'); }) });
     return F;
   };
-  /* the names of the hidden values: no report code may read them (checked by test/theory.js) */
-  E.HIDDEN13 = ['jDist', 'jProc', 'jInter', 'effE', 'effI', 'effV', 'hyg', 'motivator', 'rew13', 'trustCeo', 'motive'];
-
   var report0 = E.report9;
   E.report9 = function (S) {
     var R = report0.apply(this, arguments); if (!R || !R.lenses || !S.th13) return R;

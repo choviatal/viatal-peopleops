@@ -72,5 +72,185 @@ if (want('seat')) (function () {
   console.log('seat hook ok: 20 of 20 seeds identical');
 })();
 
-if (require.main === module && (only === 'lead' || only === 'seat')) console.log('THEORY OK: ' + n + ' checks');
+
+/* ---------- the hidden people engine: formulas (section 2) ---------- */
+if (want('engine')) (function () {
+  var S = game(4242, 12, 'people'), W = E.W13, t;
+  for (var i = 0; i < 3; i++) week(S);
+  var ps = people(S).filter(function (p) { return E.working(p) && p.status === 'active'; }), p = ps[0], q = ps[1];
+  ok(ps.every(function (x) { return ['ach', 'aff', 'pow'].indexOf(x.motive) >= 0 && x.jDist != null && x.jProc != null && x.jInter != null && x.hyg && x.motivator != null && Array.isArray(x.promises) && x.target; }), 'every person carries the hidden values');
+  ps.forEach(function (x) { ok(Math.abs(x.trustCeo - (W.T2.wDist * x.jDist + W.T2.wProc * x.jProc + W.T2.wInter * x.jInter)) < 1e-6, 'trust in the top seat is the blend of the three meters: ' + x.name); });
+  ps.forEach(function (x) { var e = E.effortMult(S, x); ok(e >= W.T1.lo - 1e-9 && e <= W.T1.hi + 1e-9 && x.effE >= 0 && x.effE <= 1 && x.effI >= 0 && x.effI <= 1 && x.effV >= W.T1.vFloor - 1e-9 && x.effV <= 1, 'effort and its three parts stay inside their bounds: ' + x.name); });
+  /* E: a harder target lowers the belief that it can be done; coaching raises it */
+  var e0 = (E.setTarget13(S, p.id, 'steady'), E.eff13(S, p), p.effE), e1 = (E.setTarget13(S, p.id, 'stretch'), E.eff13(S, p), p.effE), e2 = (E.setTarget13(S, p.id, 'hard'), E.eff13(S, p), p.effE);
+  ok(e0 >= e1 && e1 >= e2 && e0 > e2, 'a harder target lowers effE: ' + [e0, e1, e2].map(function (v) { return v.toFixed(3); }).join(' > '));
+  p.coachW13 = S.week; E.eff13(S, p); ok(p.effE >= e2 && (e2 >= 1 || p.effE > e2), 'coaching in the last 4 weeks raises effE'); p.coachW13 = null;
+  /* I: the promise record */
+  ok(E.promiseRecord13(0, 0) === .5 && E.promiseRecord13(1, 0) === 2 / 3 && E.promiseRecord13(4, 2) === 5 / 8, 'the promise record is (kept + 1) / (kept + broken + 2)');
+  E.promise13(S, q.id, 'dayoff', S.week + 2); ok(E.openPromises13(S, q.id).length === 1 && E.promise13(S, q.id, 'dayoff', S.week + 2).err, 'a promise is open, and the same one cannot be made twice');
+  var i0 = (E.eff13(S, q), q.effI), ji = q.jInter; E.giveDayOff13(S, q.id);
+  ok(E.openPromises13(S, q.id).length === 0 && q.promises[0].state === 'kept' && q.jInter > ji - 1e-9 && q.off13 === S.week + 1, 'the day off given by the due week keeps the promise');
+  E.eff13(S, q); ok(q.effI > i0, 'a kept promise raises effI');
+  E.promise13(S, q.id, 'raise', S.week + 1); var i1 = q.effI, fl = q.sting13 || 0; week(S); week(S);
+  ok(q.promises.some(function (x) { return x.what === 'raise' && x.state === 'broken'; }) && q.effI < i1 && (q.sting13 || 0) > fl, 'a promise past its due week is broken: effI falls and it is remembered');
+  E.promise13(S, q.id, 'promo', S.week + 3); E.promiseNo13(S, q.id, 'promo'); ok(q.promises.filter(function (x) { return x.what === 'promo'; })[0].state === 'kept', 'an explained no keeps the promise');
+  /* fair rules: only an unexplained inconsistent decision costs */
+  var A = game(77, 12, 'people'); week(A); var a = people(A)[0], jp = function () { return people(A).reduce(function (s2, x) { return s2 + x.jProc; }, 0); }, j0 = jp();
+  E.case13(A, 'dayoff', 'yes', a.id, false); ok(jp() === j0, 'the first case of a kind costs nothing');
+  E.case13(A, 'dayoff', 'yes', a.id, false); ok(jp() === j0, 'the same answer again costs nothing');
+  E.case13(A, 'dayoff', 'no', a.id, true); ok(jp() === j0, 'a different answer with the reason given costs nothing');
+  E.case13(A, 'dayoff', 'yes', a.id, false); ok(jp() < j0, 'a different answer with no reason lowers fair-rules trust');
+  /* asking the team */
+  var j1 = jp(), on0 = E.pol(A, 'hq', 'flex'); E.togglePolicy(A, 'flex', 'hq'); ok(jp() < j1 && E.pol(A, 'hq', 'flex') !== on0, 'a policy changed without asking lowers fair-rules trust');
+  var j2 = jp(), r = E.consult13(A, 'togglePolicy', 'hybrid', 'hq'), h0 = E.pol(A, 'hq', 'hybrid');
+  ok(r.ok && E.pol(A, 'hq', 'hybrid') === h0 && A.cal.some(function (b) { return b && b.t === 'consult13'; }), 'asking first books one block and changes nothing yet');
+  week(A); ok(E.pol(A, 'hq', 'hybrid') !== h0 && A.th13.ev.some(function (e) { return e.k === 'pol' && e.asked; }), 'the change is made once the team has been asked');
+  ok(D.POLICY.appeal && D.POLICY.appeal.th, 'the Appeal process policy exists, with its Thai name');
+  /* news */
+  var N = game(91, 12, 'people'); week(N); N.backlog.slice().forEach(function (b) { if (b.kind === 'news13') E.deliver13(N, b.id, 'message'); }); var sum = function () { return people(N).reduce(function (s2, x) { return s2 + x.jInter; }, 0); };
+  function tell(how) { E.news13(N, 1, 'Test news ' + how + '.', 'k' + how + N.week); var x = N.backlog.filter(function (b) { return b.kind === 'news13' && E.newsOf13(N, b.news).bad; }).pop(), b0 = sum(); E.deliver13(N, x.id, how); if (how !== 'message') week(N); return sum() - b0; }
+  var dm = tell('message'); ok(dm < 0, 'bad news by message only lowers fair treatment: ' + dm.toFixed(1));
+  ok(people(N).every(function (x) { return !E.working(x) || (x.sting13 || 0) > 0; }), 'and is remembered by everyone at work');
+  E.news13(N, 1, 'Explained.', 'kx'); var xx = N.backlog.filter(function (b) { return b.kind === 'news13' && E.newsOf13(N, b.news).bad; }).pop(), rr = E.deliver13(N, xx.id, 'explain');
+  ok(rr.ok && N.cal.some(function (b) { return b && b.t === 'townhall'; }) && E.newsOf13(N, xx.news).state === 'explain', 'explaining books a town hall (2 blocks)');
+  E.news13(N, 1, 'Short.', 'ks'); var xs = N.backlog.filter(function (b) { return b.kind === 'news13' && E.newsOf13(N, b.news).bad; }).pop(); E.deliver13(N, xs.id, 'short');
+  ok(N.cal.some(function (b) { return b && b.t === 'announce13'; }) && E.spanOf({ t: 'announce13' }) === 1, 'a short announcement books 1 block');
+  week(N); ok(N.th13.ev.filter(function (e) { return e.k === 'news' && e.bad; }).map(function (e) { return e.how; }).sort().join() === 'explain,message,short', 'each way of telling is recorded as it happened');
+  /* complaints */
+  var C = game(55, 12, 'people'); week(C); var c = people(C)[2]; C.backlog = C.backlog.filter(function (x) { return x.kind !== 'complain13'; });
+  E.pushBacklog(C, { kind: 'complain13', pid: c.id, c: 'tools', v: 0, due: 999, due13: C.week + 3, tries: 0 }); var cx = C.backlog.filter(function (x) { return x.kind === 'complain13'; })[0];
+  ok(E.answer13(C, cx.id, 'recog').match === false && C.backlog.indexOf(cx) >= 0 && E.answer13(C, cx.id, 'recog').err, 'the wrong kind of fix leaves the complaint open, and cannot be tried twice');
+  ok(E.answer13(C, cx.id, 'tools').match === true && C.backlog.indexOf(cx) < 0, 'the matching fix closes it');
+  E.pushBacklog(C, { kind: 'complain13', pid: c.id, c: 'grow', v: 0, due: 999, due13: C.week + 3, tries: 0 }); var cg = C.backlog.filter(function (x) { return x.kind === 'complain13'; })[0], m0 = c.motivator;
+  ok(E.answer13(C, cg.id, 'space').match === false && E.answer13(C, cg.id, 'lead').match === true && c.motivator > m0, 'a growth complaint is answered by a growth fix, not by comfort');
+  /* a day off asked for by the person */
+  E.pushBacklog(C, { kind: 'dayoff13', pid: c.id, due: 999, due13: C.week + 1 }); var dx = C.backlog.filter(function (x) { return x.kind === 'dayoff13'; })[0];
+  ok(E.dayoffAns13(C, dx.id, 'later').ok && E.openPromises13(C, c.id).some(function (x) { return x.what === 'dayoff'; }), 'a day off put off becomes a promise');
+  /* drivers */
+  var cnt = { ach: 0, aff: 0, pow: 0 }; for (var s = 1; s <= 20; s++) people(game(s * 31, 12)).forEach(function (x) { cnt[x.motive]++; });
+  ok(cnt.ach > 20 && cnt.aff > 20 && cnt.pow > 20, 'all three drivers occur: ' + JSON.stringify(cnt));
+  var hp = people(C).filter(function (x) { return !x.motiveSeen; })[0]; ok(E.hint13(C, hp, null) && hp.motiveSeen && E.HINT13[hp.motive].indexOf(E.hintText13(C, hp)) >= 0, 'a hint is a soft line, never the tag');
+  /* comfort is not an engine: morale above the neutral point adds nothing */
+  var m = people(C).filter(function (x) { return E.working(x); })[0]; m.morale = 61; var hi1 = E.effortMult(C, m); m.morale = 95; var hi2 = E.effortMult(C, m); m.morale = 30; var lo = E.effortMult(C, m);
+  ok(Math.abs(hi1 - hi2) < 1e-9 && lo < hi1, 'morale above ' + W.T4.morale + ' adds no effort; below it still costs');
+  console.log('engine ok: effort, promises, fair rules, asking first, news, complaints, days off, drivers');
+})();
+
+/* ---------- the report (section 3): every row of the lens table, from events only ---------- */
+if (want('report')) (function () {
+  var src = fs.readFileSync(path.join(__dirname, '..', 'src', 'engine-report13.js'), 'utf8'), body = src.slice(src.indexOf('E.facts13 = '), src.indexOf('var report0'));
+  var HIDDEN = ['jDist', 'jProc', 'jInter', 'effE', 'effI', 'effV', 'hyg', 'motivator', 'rew13', 'trustCeo', 'motive', 'sting13', 'fix13'];
+  HIDDEN.forEach(function (k) { ok(!new RegExp('\\.' + k + '\\b').test(body), 'the report facts never read the hidden value ' + k); });
+  var need = { deleg: ['target13', 'order13'], judge: ['answer13', 'move13'], dev: ['coach13', 'recog13'], rel: ['news13', 'comfort13'], fair: ['promise13', 'share13', 'case13', 'ask13'] };
+  var S = BL.play(4242, B.handsOn, 12, 'people'), R = E.report9(S), R10 = E.report10(S);
+  ok(R.lenses.length === 6 && R.lenses.map(function (l) { return l.id; }).join() === 'time,deleg,judge,dev,rel,fair', 'six lenses, the same six');
+  Object.keys(need).forEach(function (l) { var L = R.lenses.filter(function (x) { return x.id === l; })[0]; need[l].forEach(function (k) { var f = L.facts.filter(function (x) { return x.k === k; })[0]; ok(f && typeof f.t === 'string' && f.t.length > 10 && Array.isArray(f.refs), 'lens ' + l + ' carries the fact ' + k); }); });
+  function fact(l, k) { return R.lenses.filter(function (x) { return x.id === l; })[0].facts.filter(function (x) { return x.k === k; })[0]; }
+  ok(/^Promises made \d+, kept \d+, broken \d+, still open \d+\.$/.test(fact('fair', 'promise13').t) && fact('fair', 'promise13').of > 0, 'promises: ' + fact('fair', 'promise13').t);
+  ok(/^Bad news told \d+ times?: explained with questions \d+, short announcement \d+, message only \d+/.test(fact('rel', 'news13').t), 'bad news: ' + fact('rel', 'news13').t);
+  ok(/^\d+ of \d+ (answer|answers) to a complaint matched/.test(fact('judge', 'answer13').t), 'complaints: ' + fact('judge', 'answer13').t);
+  ok(/^\d+ of \d+ stretch or hard targets? went to/.test(fact('deleg', 'target13').t), 'targets: ' + fact('deleg', 'target13').t);
+  ok(/The same kind of case was decided differently from the last one \d+ times?/.test(fact('fair', 'case13').t), 'cases: ' + fact('fair', 'case13').t);
+  /* counted from events: the same numbers come out when every hidden value is wiped before the report is built */
+  var W2 = JSON.parse(JSON.stringify(S)); Object.keys(W2.people).forEach(function (id) { var p = W2.people[id]; HIDDEN.forEach(function (k) { if (k !== 'trustCeo') delete p[k]; }); });
+  var F1 = E.facts13(S, R.lastW), F2 = E.facts13(W2, R.lastW); ok(JSON.stringify(F1) === JSON.stringify(F2), 'the facts are the same with every hidden value removed');
+  /* a driver match counts only once the hint was found */
+  var G = game(808, 12, 'people'); week(G); var g = people(G)[0]; g.motiveSeen = false; G.th13.ev.push({ k: 'recog', pid: g.id, seen: 0, match: 1, w: 1, d: 0 }); G.th13.ev.push({ k: 'recog', pid: g.id, seen: 1, match: 1, w: 1, d: 1 });
+  var fr = E.facts13(G, 12).dev.filter(function (x) { return x.k === 'recog13'; })[0]; ok(fr.n === 1 && fr.of === 1, 'recognition counts as a match only when the driver was already known: ' + fr.t);
+  /* the floor on 20 seeds: each 12-week game deals the four new moments, and every lens has enough to go on */
+  var miss = [], lensMiss = [];
+  for (var s = 1; s <= 20; s++) {
+    var Y = BL.play(s * 7919 + 13, B.handsOn, 12, 'people'); if (Y.over && Y.over.why === 'cash') continue;
+    var c = E.floorCount9(Y, 12); ['bad13', 'cmp13', 'cmf13', 'grw13'].forEach(function (k) { if (c[k] < E.FLOOR9[k]) miss.push(s + ':' + k); });
+    E.report9(Y).lenses.forEach(function (L) { if (!L.ok) lensMiss.push(s + ':' + L.id); });
+  }
+  ok(!miss.length, 'every 12-week game deals bad news, a peer comparison, a comfort complaint and a growth complaint: misses ' + miss.join(' '));
+  ok(!lensMiss.length, 'every lens has enough decisions to read on 20 seeds: misses ' + lensMiss.join(' '));
+  /* lead times in the report */
+  var Lq = game(606, 12, 'people'); week(Lq); E.buyUpgrade(Lq, 'it1', 'hq'); week(Lq); week(Lq);
+  var fo = E.facts13(Lq, 12).deleg.filter(function (x) { return x.k === 'order13'; })[0]; ok(fo.n === 1 && /ordered week 2, ready week 3/.test(fo.refs[0].x), 'an order shows when it was ordered and when it was ready: ' + fo.refs[0].x);
+  console.log('report ok: ' + Object.keys(need).reduce(function (a, k) { return a + need[k].length; }, 0) + ' facts on five lenses, from events only');
+})();
+
+/* ---------- no theory name where a player can see it ---------- */
+if (want('words')) (function () {
+  var acorn = require('acorn'), BAN = /vroom|expectancy|instrumentality|valence|mcclelland|herzberg|hygiene|motivator|justice|distributive|procedural|interactional|hackman/i;
+  var bjs = fs.readFileSync(path.join(__dirname, '..', 'build.js'), 'utf8'), dir = path.join(__dirname, '..', 'src');
+  var files = fs.readdirSync(dir).filter(function (f) { return /\.js$/.test(f) && f !== 'theory-registry.js' && !/three|entry/.test(f); }), hits = [], nstr = 0;
+  ok(bjs.indexOf('theory-registry') < 0, 'the registry with the theory names is not in any build list');
+  files.forEach(function (f) {
+    var ast = acorn.parse(fs.readFileSync(path.join(dir, f), 'utf8'), { ecmaVersion: 2022 });
+    (function walk(n, key) { if (!n || typeof n !== 'object') return; if (Array.isArray(n)) { n.forEach(function (x) { walk(x); }); return; }
+      if (n.type === 'Literal' && typeof n.value === 'string') { nstr++; if (BAN.test(n.value)) hits.push(f + ': ' + n.value.slice(0, 60)); }
+      if (n.type === 'TemplateElement' && BAN.test(n.value.raw)) hits.push(f + ': ' + n.value.raw.slice(0, 60));
+      for (var k in n) if (k !== 'type' && n[k] && typeof n[k] === 'object') walk(n[k], k); })(ast);
+  });
+  ok(!hits.length, 'no theory word in any text the game can show (' + nstr + ' strings in ' + files.length + ' files): ' + hits.slice(0, 5).join(' | '));
+  ['style.css', 'office.css'].forEach(function (f) { var p = path.join(dir, f); if (fs.existsSync(p)) ok(!BAN.test(fs.readFileSync(p, 'utf8')), 'no theory word in ' + f); });
+  /* the report and the journal of played games */
+  var S = BL.play(4242, B.handsOn, 12, 'people'), txt = JSON.stringify(E.report10(S)) + JSON.stringify(S.feed.map(function (f) { return f.x; })) + JSON.stringify(S.journal.map(function (j) { return j.x; }));
+  ok(!BAN.test(txt), 'no theory word in the report, the log or the journal of a played game');
+  /* what is sent to a browser: comments are stripped, so no author name travels either */
+  var pub = path.join(__dirname, '..', 'bundles');
+  if (fs.existsSync(path.join(pub, 'game.js'))) ['game.js', 'pitch.js', 'admin.js'].forEach(function (f) { var t = fs.readFileSync(path.join(pub, f), 'utf8'); ok(!/vroom|mcclelland|herzberg|hackman|colquitt|expectancy theory|two-factor|acquired needs/i.test(t), 'the built ' + f + ' carries no theory name'); });
+  console.log('words ok: ' + nstr + ' strings checked');
+})();
+
+/* ---------- the docs are written from the registry ---------- */
+if (want('docs')) (function () {
+  var doc = require('../scripts/theory-doc.js'), REG = require('../src/theory-registry.js');
+  ok(fs.existsSync(doc.file) && fs.readFileSync(doc.file, 'utf8') === doc.build(), 'docs/THEORY-ENGINE.md matches the registry and the weights (run node scripts/theory-doc.js)');
+  Object.keys(E.THEORY).forEach(function (id) { ok(REG[id] && REG[id].name && REG[id].source, 'the registry names ' + id + ' and its source'); });
+  ok(E.THEORY.T5.deferred && ['T1', 'T2', 'T3', 'T4'].every(function (id) { return Object.keys(E.THEORY[id].weights).length > 3; }), 'T1 to T4 carry weights; T5 is deferred');
+  var src = fs.readFileSync(path.join(__dirname, '..', 'src', 'engine-theory.js'), 'utf8'); ['T1 ', 'T2 ', 'T3 ', 'T4 '].forEach(function (t) { ok(src.indexOf('/* ---------- ' + t) >= 0, 'the rules file has a comment block for ' + t.trim()); });
+  var bjs = fs.readFileSync(path.join(__dirname, '..', 'build.js'), 'utf8'); ok(/ONLINE_PITCH[^;]*LIVE/.test(bjs) && /ONLINE_GAME[^;]*LIVE/.test(bjs), 'pitch mode and the tester game are built from the same list of rule files');
+  console.log('docs ok');
+})();
+
+/* ---------- an unfinished save from v0.12 loads, takes the new rules and plays on ---------- */
+if (want('save')) (function () {
+  var S = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'v012-save-week5.json'), 'utf8')), w0 = S.week, trust = {}, ups = JSON.stringify(S.upgrades);
+  ok(!S.th13 && w0 === 5, 'the fixture is a v0.12 save at week 5');
+  Object.keys(S.people).forEach(function (id) { trust[id] = S.people[id].trustCeo; });
+  E.migrate13(S);
+  var ps = people(S);
+  ok(ps.every(function (p) { return Math.abs(p.jDist - trust[p.id]) < 1e-9 && Math.abs(p.jProc - trust[p.id]) < 1e-9 && Math.abs(p.jInter - trust[p.id]) < 1e-9 && Math.abs(p.trustCeo - trust[p.id]) < 1e-6; }), 'all three meters start at the trust the person had');
+  var S2 = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'v012-save-week5.json'), 'utf8')); E.migrate13(S2);
+  ok(ps.every(function (p) { return p.motive && p.motive === S2.people[p.id].motive; }), 'drivers come from the person\'s own dials on a fixed seed: the same every time the save is opened');
+  ok(JSON.stringify(S.upgrades) === ups && !E.ordersOpen13(S).length, 'what was bought stays ready');
+  for (var i = 0; i < 4; i++) week(S);
+  ok(S.week === w0 + 4 && !S.over && S.th13.ev.length > 0, 'it plays on 4 more weeks without error');
+  var R = E.report10(S); ok(R && E.report9(S).lenses.length === 6, 'and its report opens');
+  var done = BL.play(31, B.sensible, 12, 'people'), snap = JSON.stringify(done); delete done.th13; var d2 = JSON.parse(JSON.stringify(done)); E.migrate13(d2);
+  ok(done.over && !d2.th13, 'a finished run is left as it is');
+  console.log('save ok: a v0.12 save at week ' + w0 + ' migrates and plays to week ' + S.week);
+})();
+
+/* ---------- the bots (the test list of Build 9) ---------- */
+if (want('bots')) (function () {
+  var rows = [];
+  function tot(name, bot, len) { var r = { name: name, resign: 0, eff: 0, tasks: 0, surv: 0, comp: 0, proc: 0, pct: 0, weeks: 0 };
+    for (var s = 1; s <= 20; s++) { var S = BL.play(s * 7919 + 13, bot, len || 52, 'revenue'), ps = people(S).filter(function (p) { return E.working(p); });
+      r.resign += S.th13.ev.filter(function (e) { return e.k === 'resign'; }).length; r.eff += ps.reduce(function (a, p) { return a + E.effortMult(S, p); }, 0) / Math.max(1, ps.length) / 20;
+      r.tasks += S.history.reduce(function (a, h) { return a + (h.ok || 0); }, 0) / 20; r.surv += S.over && S.over.why === 'cash' ? 0 : 1; r.comp += S.th13.ev.filter(function (e) { return e.k === 'complaint'; }).length;
+      r.proc += people(S).reduce(function (a, p) { return a + p.jProc; }, 0) / Math.max(1, people(S).length) / 20; r.pct += E.objective(S).pct / 20; r.weeks += (S.over ? S.over.week : S.week) / 20; }
+    rows.push(r); return r; }
+  var keep = tot('promise keeper', B.keeper), brk = tot('promise breaker', B.breaker);
+  ok(brk.eff < keep.eff && brk.resign > keep.resign, 'the promise breaker ends with lower effort and more resignations than the keeper: ' + brk.eff.toFixed(3) + ' < ' + keep.eff.toFixed(3) + ', ' + brk.resign + ' > ' + keep.resign);
+  var ca = tot('comfort rooms bought', B.comfortAll), cn = tot('no comfort rooms', B.comfortNone);
+  ok(ca.comp < cn.comp && ca.tasks <= cn.tasks * 1.01, 'buying comfort brings fewer complaints but no more output: ' + ca.comp + ' < ' + cn.comp + ', ' + ca.tasks.toFixed(0) + ' <= ' + cn.tasks.toFixed(0));
+  var ex = tot('explains bad news', B.withNews(B.explainer, 4)), ms = tot('message only', B.withNews(B.messenger, 4));
+  ok(ms.resign > ex.resign, 'message only brings more resignations than explaining why: ' + ms.resign + ' > ' + ex.resign);
+  var bb = tot('by the book', B.byBook), cc = tot('case by case, reasons given', B.caseByCase), cs = tot('case by case, no reasons', B.caseSilent);
+  ok(Math.abs(bb.proc - cc.proc) < 3 && cs.proc < Math.min(bb.proc, cc.proc) - 3, 'by the book and case by case with reasons end with similar fair-rules trust; without reasons it is lower: ' + [bb.proc, cc.proc, cs.proc].map(function (v) { return v.toFixed(1); }).join(' / '));
+  var no = tot('does nothing', B.nothing); ok(no.surv === 0, 'doing nothing goes under within the year on every seed: ' + (20 - no.surv) + ' of 20, average week ' + no.weeks.toFixed(0));
+  var ho = tot('hands-on', B.handsOn), de = tot('delegating', B.delegating), base = { handsOn: .852, delegating: .89 };
+  ok(ho.surv === 20 && de.surv === 20, 'both styles survive the year on every seed: hands-on ' + ho.surv + ', delegating ' + de.surv + ' of 20');
+  ok(ho.pct >= base.handsOn - .005 && de.pct >= base.delegating - .005, 'neither ends below the v0.12 objective progress on the same seeds: hands-on ' + (ho.pct * 100).toFixed(1) + '% (v0.12 sensible 85.2%), delegating ' + (de.pct * 100).toFixed(1) + '% (v0.12 builder 89%)');
+  console.log('| Bot | Survived | Avg end week | Resignations (20 games) | Effort at end | Tasks landed | Complaints | Fair-rules trust | Objective |'); console.log('|---|---|---|---|---|---|---|---|---|');
+  rows.forEach(function (r) { console.log('| ' + [r.name, r.surv + ' of 20', r.weeks.toFixed(0), r.resign, r.eff.toFixed(3), r.tasks.toFixed(0), r.comp, r.proc.toFixed(1), (r.pct * 100).toFixed(1) + '%'].join(' | ') + ' |'); });
+  console.log('bots ok');
+})();
+
+if (require.main === module) console.log('THEORY OK: ' + n + ' checks');
 module.exports = { ok: ok, want: want, game: game, week: week, people: people, count: function () { return n; } };
