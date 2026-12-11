@@ -10,7 +10,7 @@ Prompt: people-ops-build9-prompt-v5.md, sent by Cho 11 Dec 2026 19:57. Conflicts
 | Stage 3 Theory engine T1 to T4 (sections 1, 2) | done | src/engine-theory.js (weights E.W13, registry E.THEORY, effort, three meters and the trust blend, drivers, comfort needs, the weekly tick) and src/engine-people13.js (targets, promises, reasons, asking first, news, complaints, days off, hints). T5 deferred. |
 | Stage 4 Report facts, floor, screens (section 3) | done | src/engine-report13.js: 12 facts on five lens cards, counted from event records and orders only. Floor: 4 new counts in E.FLOOR9. Screens: src/ui-people13.js plus hooks in ui-cal.js, ui-views.js, ui-v5.js, ui-v8.js, ui-v9.js, ui-hub.js. |
 | Stage 5 Bots, balance, tests, docs | done | test/theory.js: 377 checks (lead, seat, engine, report, words, docs, save, bots). test/build9.py: 94 browser checks (47 desktop, 47 phone). src/theory-registry.js and scripts/theory-doc.js write docs/THEORY-ENGINE.md. |
-| Stage 6 Gate, preview, report | see below | |
+| Stage 6 Gate, preview, report | done | Final pass on the committed code, 11 Dec: offline md5 b888158b8e873d517f3254f7f9d6933d unchanged; ACTIONS OK; older bots and floors as below; THEORY OK 377 checks; API OK 105 checks; ONLINE ERRORS 0; Build 8 suite 229 of 229; Build 9 screens 94 of 94 (run 3 times). The offline walkthrough was not run (frozen file, checksum instead). |
 | Admin: Play a copy, New unsaved game | done | Both open in the pitch window (/admin/pitch#run=<id>, #new=q or y or a). Neither writes anything: checked in test/build9.py (no request other than GET, the tester's run identical before and after). |
 
 Cho's answers (conflicts round, 11 Dec 2026)
@@ -69,10 +69,10 @@ Sensible bot, 1-year Revenue game: effort week 1 1.0348, week 6 1.0431, week 12 
 Lead times (final)
 | What | Weeks |
 |---|---|
-| Basic IT, Meeting rooms | 1 |
-| Proper IT, CRM, HRIS, LMS, Pantry, Wellness and quiet room, Training room | 2 |
-| Full IT, Canteen | 3 |
-| Office move, first / second | 3 / 4 |
+| Basic IT system, Meeting rooms | 1 |
+| Workflow system, CRM, HRIS, Learning platform, Pantry & common area, Wellness & quiet room, Training room | 2 |
+| Automation, Canteen | 3 |
+| Office move to Medium office / Large office | 3 / 4 |
 | New branch | 4 |
 | Hire: staff / senior / manager | 1 / 1 to 3 / 2 to 4 |
 | Let go | now, or works 4 more weeks; for cause the same week |
