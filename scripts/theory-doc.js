@@ -22,6 +22,11 @@ function build() {
     flat(T.weights).forEach(function (w) { L.push('| `' + id + '.' + w[0] + '` | ' + w[1] + ' |'); });
     L.push('');
   });
+  if (E.W13.ORG) {
+    L.push('## Departments and desks (v0.13.1)', '', 'Not a theory of its own: the rules for a second head in a department and for how many desks an office holds. Crowding itself is part of T4 (the unmet need for space: `T4.crowd1`, `T4.crowd2`, `T4.crowdStep`).', '', '| Weight | Value |', '|---|---|');
+    flat(E.W13.ORG).forEach(function (w) { L.push('| `ORG.' + w[0] + '` | ' + w[1] + ' |'); });
+    L.push('', '`limit`: desks may reach this many times the office capacity (24 to 30, 38 to 47, 60 to 75). `twoAlign`, `twoUnc`: what two heads in one department cost each week (alignment points, uncertainty points). `passed*`: what the head already there feels when a second head is opened. `tie`: how the two heads start with each other.', '');
+  }
   L.push('## Lead times', '', 'Paid when ordered; working, and costing upkeep, from the ready week. No lead time is above ' + E.LEAD13.max + ' weeks.', '', '| What | Weeks |', '|---|---|');
   Object.keys(E.LEAD13.up).forEach(function (k) { L.push('| ' + D.UPGRADE[k].en + ' | ' + E.LEAD13.up[k] + ' |'); });
   Object.keys(E.LEAD13.office).forEach(function (k) { L.push('| Office move to ' + D.OFFICES[k].en + ' | ' + E.LEAD13.office[k] + ' |'); });

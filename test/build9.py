@@ -108,17 +108,70 @@ def run(width, height, tag):
         g.evaluate(f"(() => {{ const S = PO_UI.state, p = S.people['{pid}']; PO.hint13(S, p, null); PO_UI.render(); }})()")
         hint = g.evaluate(f"PO.hintText13(PO_UI.state, PO_UI.state.people['{pid}'])"); ok(hint in g.inner_text('.kv13') and not re.search(r'\b(ach|aff|pow)\b', g.inner_text('.kv13')), f'[{tag}] the profile shows a soft hint, never the tag')
 
-        # the 1:1: agree a target, make a promise with a due week
-        g.evaluate(f"PO_UI.ACT.oneAsk({{ pid: '{pid}', opts: '1' }})"); g.wait_for_selector('[data-act=pickTopic][data-k=target13]')
-        ok(g.locator('[data-act=pickTopic][data-k=target13]').count() == 3 and g.locator('[data-act=pickTopic][data-k=promise13]').count() == 4 and g.locator('[data-act=pickSet][data-f=due13]').count() == 4, f'[{tag}] 1:1: three targets, four promises, a due week')
-        clean(g, '1:1 picker'); nosway(g, '1:1 picker'); g.evaluate("document.querySelector('[data-act=pickTopic][data-k=target13]').scrollIntoView({ block: 'start' })"); shot(g, '05-one-on-one')
-        g.click('[data-act=pickSet][data-f=due13][data-v="2"]'); g.wait_for_timeout(120); g.click('[data-act=pickTopic][data-k=promise13][data-v="train:2"]'); g.wait_for_timeout(120)
-        ok(g.evaluate("PO_UI.UI.pick.topic && PO_UI.UI.pick.topic.k === 'promise13' && PO_UI.UI.pick.topic.v === 'train:2'"), f'[{tag}] 1:1: a promise of training in 2 weeks is the topic')
-        g.click('[data-act=pickTopic][data-k=target13][data-v=stretch]'); g.wait_for_timeout(120)
-        ok(g.evaluate("PO_UI.UI.pick.topic.k === 'target13' && PO_UI.UI.pick.topic.v === 'stretch'"), f'[{tag}] 1:1: a stretch target is the topic')
+        # the 1:1 window (v0.13.1): the order of its parts, the target switch, the dashboard line, a promise as a tick box
+        g.evaluate(f"(() => {{ const S = PO_UI.state, p = S.people['{pid}']; p.loadSeen = 1.3; PO.log(S, 'bad', p.name + ' missed a client deadline.', {{ pid: p.id }}); }})()")
+        g.evaluate(f"PO_UI.ACT.oneAsk({{ pid: '{pid}', opts: '1' }})"); g.wait_for_selector('.dlg .sw13')
+        heads = [h for h in g.evaluate("Array.from(document.querySelectorAll('.dlg h4')).map(h => h.innerText.trim().toLowerCase())")]
+        rank = lambda h: 0 if h == 'how often' else 1 if h == 'talk about' else 2 if h == 'a recent event' else 3 if h == 'their team' else 4 if h.startswith('about ') else 9
+        ok(heads[0] == 'how often' and heads[1] == 'talk about' and heads[-1].startswith('about ') and [rank(h) for h in heads] == sorted(rank(h) for h in heads) and 9 not in [rank(h) for h in heads], f'[{tag}] 1:1: How often, Talk about, A recent event, Their team, About the person, in that order: {heads}')
+        ok([t.strip() for t in g.locator('.dlg .sw13 button').all_inner_texts()] == ['Steady', 'Stretch', 'Extreme'], f'[{tag}] 1:1: Agree a target is one line with a three-way switch')
+        g.click('.dlg .sw13 button[data-v=extreme]'); g.wait_for_timeout(120)
+        ok(g.evaluate("PO_UI.UI.pick.topic.k === 'target13' && PO_UI.UI.pick.topic.v === 'extreme'") and g.get_attribute('.dlg .sw13 button[data-v=extreme]', 'aria-pressed') == 'true', f'[{tag}] 1:1: flipping the switch to Extreme makes it the talking point')
+        lst, sel = g.locator('.dlg .dash13-list').is_visible(), g.locator('.dlg .dash13-sel').is_visible()
+        ok((sel and not lst) if phone else (lst and not sel), f'[{tag}] 1:1: the dashboard figure is a ' + ('drop-down on a phone' if phone else 'list on a desktop'))
+        ok(g.evaluate("Array.from(document.querySelectorAll('.dlg .dash13-sel option')).some(o => o.value === 'demand') && document.querySelectorAll('.dlg .dash13-list [data-v=demand]').length === 1"), f'[{tag}] 1:1: the market figures are in the same line')
+        if phone: g.select_option('.dlg .dash13-sel', 'workload')
+        else: g.click('.dlg .dash13-list [data-v=workload]')
+        g.wait_for_timeout(150); ok(g.evaluate("PO_UI.UI.pick.topic.k === 'dash' && PO_UI.UI.pick.topic.v === 'workload' && !PO_UI.UI.pick.topic.pr"), f'[{tag}] 1:1: a figure picked is the talking point, with no promise yet')
+        ok(g.locator('.dlg [data-act=pickPromise13]').count() >= 2 and g.locator('.dlg [data-act=pickPromise13][data-what=load]').count() == 1 and g.locator('.dlg [data-act=pickPromise13][data-what=fix]').count() >= 1 and g.locator('.dlg .due13').count() == 0, f'[{tag}] 1:1: a tick box sits on the problem and on the workload; no separate promise list')
+        g.click('.dlg [data-act=pickPromise13][data-what=load]'); g.wait_for_timeout(150)
+        ok(g.get_attribute('.dlg [data-act=pickPromise13][data-what=load]', 'aria-checked') == 'true' and g.evaluate("PO_UI.UI.pick.topic.k === 'stat13' && PO_UI.UI.pick.topic.pr.what === 'load'") and g.locator('.dlg .due13 [data-act=due13]').count() == 4, f'[{tag}] 1:1: ticking it makes the promise part of the talking point and asks for the week')
+        g.click('.dlg .due13 [data-act=due13][data-v="2"]'); g.wait_for_timeout(120); ok(g.evaluate("PO_UI.UI.pick.topic.pr.due") == 2, f'[{tag}] 1:1: the promise is due in 2 weeks')
+        clean(g, '1:1 window'); nosway(g, '1:1 window'); g.evaluate("document.querySelector('.dlg .sw13').scrollIntoView({ block: 'start' })"); shot(g, '05-one-on-one')
+        g.click('.dlg [data-act=pickPromise13][data-what=load]'); g.wait_for_timeout(120); ok(g.evaluate("PO_UI.UI.pick.topic.k === 'stat13' && !PO_UI.UI.pick.topic.pr"), f'[{tag}] 1:1: unticking keeps the talking point and drops the promise')
+        g.click('.dlg [data-act=pickPromise13][data-what=load]'); g.wait_for_timeout(120)
         w0 = g.evaluate("PO_UI.state.week")
-        g.evaluate(f"(() => {{ const S = PO_UI.state; PO_UI.UI.dlg = null; PO_UI.UI.pick = null; PO.clearWeek(S); PO.addBlock(S, {{ t: 'one', pid: '{pid}', topic: {{ k: 'target13', v: 'stretch', label: 'Stretch target' }} }}); let g2 = 0; while (S.week === {w0} && g2++ < 12) {{ const r = PO.runDay(S); if (r.pending) PO.respondEvent(S, r.pending, 'attend'); }} PO_UI.render(); }})()")
-        ok(g.evaluate(f"PO_UI.state.people['{pid}'].target") == 'stretch' and g.evaluate("PO_UI.state.th13.ev.some(e => e.k === 'target' && e.level === 'stretch')"), f'[{tag}] the 1:1 is held: the target is agreed and recorded')
+        g.evaluate(f"(() => {{ const S = PO_UI.state, t = JSON.parse(JSON.stringify(PO_UI.UI.pick.topic)); PO_UI.UI.dlg = null; PO_UI.UI.pick = null; PO.clearWeek(S); PO.addBlock(S, {{ t: 'one', pid: '{pid}', topic: t }}); let g2 = 0; while (S.week === {w0} && g2++ < 12) {{ const r = PO.runDay(S); if (r.pending) PO.respondEvent(S, r.pending, 'attend'); }} PO_UI.render(); }})()")
+        ok(g.evaluate(f"PO.openPromises13(PO_UI.state, '{pid}').some(x => x.what === 'load' && x.dueWeek === {w0} + 2)"), f'[{tag}] the 1:1 is held: a lighter workload is promised by week {w0 + 2}')
+        g.evaluate(f"PO_UI.ACT.seePerson({{ id: '{pid}' }})"); g.wait_for_selector('.kv13'); ok('a lighter workload by week' in g.inner_text('.kv13'), f'[{tag}] the profile lists the promise')
+
+        # the calendar: every cell one size; a double click on a 1:1 opens it for editing
+        g.evaluate(f"(() => {{ const S = PO_UI.state, ids = {STAFF}.slice(0, 3).map(p => p.id); PO.clearWeek(S); PO.addBlock(S, {{ t: 'one', pid: '{pid}' }}); PO.addBlock(S, {{ t: 'coffee', pids: ids }}); PO.addBlock(S, {{ t: 'own', task: 'strategy' }}); PO_UI.UI.dlg = null; PO_UI.go('calendar'); PO_UI.render(); }})()")
+        g.wait_for_selector('.cal-grid .blk'); g.wait_for_timeout(200)
+        hs = g.evaluate("Array.from(new Set(Array.from(document.querySelectorAll('.cal-grid .blk')).filter(b => b.offsetParent).map(b => Math.round(b.getBoundingClientRect().height))))")
+        ok(len(hs) == 1, f'[{tag}] calendar: every cell is the same height: {hs}'); nosway(g, 'calendar') if not phone else None; shot(g, '09-calendar')
+        if phone:
+            fr = g.evaluate("(() => { const r = document.querySelector('.own-row.free10'); if (!r) return null; const a = r.getBoundingClientRect(), m = r.querySelector('.mono').getBoundingClientRect(), b = r.querySelector('button.add').getBoundingClientRect(); return [m.right <= a.right + 1, b.top < m.bottom + 4 && b.right <= a.right + 1, r.scrollWidth <= r.clientWidth + 1]; })()")
+            ok(fr is None or all(fr), f'[{tag}] phone: the "no weekly need" note stays inside its card and the add button stays on the row: {fr}')
+        slot = g.evaluate("PO_UI.state.cal.findIndex(b => b && b.t === 'one')")
+        g.evaluate(f"PO_UI.ACT.slot({{ i: '{slot}' }}); PO_UI.ACT.slot({{ i: '{slot}' }})"); g.wait_for_timeout(200)
+        ok(g.evaluate("PO_UI.UI.dlg && PO_UI.UI.dlg.type === 'pick' && PO_UI.UI.pick && PO_UI.UI.pick.edit && PO_UI.UI.pick.step === 'topic'") and g.locator('.dlg .blkacts13 [data-act=edit13]').count() == 3 and g.locator('.dlg .sw13').count() == 1, f'[{tag}] calendar: a double click on a 1:1 opens it for editing (how often, talking point), with Move, Copy and Remove')
+        g.click('.dlg .blkacts13 [data-act=edit13][data-v=remove]'); g.wait_for_timeout(150); ok(g.evaluate("!PO_UI.state.cal.some(b => b && b.t === 'one') && !PO_UI.UI.dlg"), f'[{tag}] calendar: Remove takes the 1:1 off the calendar')
+        dot = g.evaluate("(() => { const d = document.createElement('div'); d.innerHTML = '<span class=\"dots\"><i class=\"on s4\"></i><i class=\"on s4\"></i><i></i></span>'; document.body.appendChild(d); const a = d.querySelectorAll('i'), r = a[0].getBoundingClientRect(), r2 = a[2].getBoundingClientRect(); d.remove(); return [Math.round(r.width), Math.round(r.height), Math.round(r2.width)]; })()")
+        ok(dot[0] == dot[2] and dot[0] == dot[1], f'[{tag}] a level-4 skill gauge is drawn as dots, the same size as the others: {dot}')
+        sw, pill = g.locator('.spdsw').first.is_visible(), g.locator('.spd').first.is_visible()
+        ok((pill and not sw) if phone else (sw and not pill), f'[{tag}] speed: ' + ('a tap button on a phone' if phone else 'a three-position switch on a desktop'))
+        if not phone:
+            g.click('.spdsw button[data-v="4"]'); g.wait_for_timeout(150); ok(g.evaluate("PO_UI.UI.speed") == 4 and g.get_attribute('.spdsw', 'data-v') == '4' and g.get_attribute('.spdsw button[data-v="4"]', 'aria-checked') == 'true', f'[{tag}] speed: the switch moves to 4 times')
+
+        # a new position: sections, the head as default manager, a second head, the CEO Office
+        g.evaluate("PO_UI.go('org'); PO_UI.ACT.addPosAsk()"); g.wait_for_selector('.dlg select[data-f=tpl]')
+        ok(g.evaluate("Array.from(document.querySelectorAll('.dlg select[data-f=tpl] optgroup')).map(o => o.label)") == ['CEO Office', 'Sales', 'Delivery', 'Finance', 'HR & Admin', 'IT'], f'[{tag}] new position: the list is in sections')
+        ok(g.evaluate("document.querySelector('.dlg select[data-f=mgr]').value") == 'hd', f'[{tag}] new position: a Consultant reports to the Head of Delivery by default')
+        g.select_option('.dlg select[data-f=tpl]', 'accountant'); g.wait_for_timeout(150); ok(g.evaluate("document.querySelector('.dlg select[data-f=mgr]').value") == 'fm', f'[{tag}] new position: picking Accountant moves Reports to to the Finance Manager')
+        g.select_option('.dlg select[data-f=mgr]', 'hm'); g.wait_for_timeout(150); ok(g.evaluate("document.querySelector('.dlg select[data-f=mgr]').value") == 'hm', f'[{tag}] new position: the player can still change it')
+        g.select_option('.dlg select[data-f=tpl]', 'head_sales'); g.wait_for_timeout(150)
+        ok(g.evaluate("document.querySelector('.dlg select[data-f=mgr]').value === 'ceo' && document.querySelector('.dlg select[data-f=mgr]').disabled") and 'already has a head' in g.inner_text('.dlg'), f'[{tag}] new position: a second Head of Sales reports to you, with a warning')
+        clean(g, 'new position'); nosway(g, 'new position'); shot(g, '08-new-position')
+        g.select_option('.dlg select[data-f=tpl]', 'secretary'); g.wait_for_timeout(150); g.click('.dlg [data-act=addPosDo]'); g.wait_for_timeout(300)
+        ok(g.evaluate("PO_UI.state.order.some(id => PO_UI.state.pos[id].tpl === 'secretary' && PO_UI.state.pos[id].dept === 'co' && PO_UI.state.pos[id].mgr === 'ceo')") and g.evaluate("Array.from(document.querySelectorAll('.division .dl b')).some(b => b.innerText.trim() === 'CEO Office')"), f'[{tag}] the Secretary sits in the CEO Office, shown as its own group on the chart')
+        # the chart keeps the player's own position and zoom after a move
+        mv = g.evaluate(STAFF + ".filter(p => PO.posOf(PO_UI.state, p).dept === 'delivery' && !PO.posOf(PO_UI.state, p).isMgr)[0].pos")
+        g.evaluate("(() => { const U = PO_UI.UI; U.userView = true; U.zoom = 0.62; U.panX = 91; U.panY = 57; PO_UI.render(); })()"); g.wait_for_timeout(150)
+        v0 = g.evaluate("[PO_UI.UI.zoom, Math.round(PO_UI.UI.panX), Math.round(PO_UI.UI.panY)]")
+        g.evaluate(f"(() => {{ PO_UI.UI.dlg = {{ type: 'move', pos: '{mv}', mgr: 'fm' }}; PO_UI.ACT.moveDo(); }})()"); g.wait_for_timeout(250)
+        v1 = g.evaluate("[PO_UI.UI.zoom, Math.round(PO_UI.UI.panX), Math.round(PO_UI.UI.panY)]")
+        ok(g.evaluate(f"PO_UI.state.pos['{mv}'].mgr") == 'fm' and v0 == v1, f'[{tag}] org chart: after a move the position and zoom stay where the player put them: {v0} / {v1}')
 
         # Company Hub: ask the team first, or change now; an order with its ready week
         g.evaluate("PO_UI.go('company-hub'); PO_UI.UI.hubTab = 'policies'; PO_UI.render()"); g.wait_for_selector('[data-act=policy]')
@@ -168,16 +221,72 @@ def run(width, height, tag):
             clean(cp, 'copy')
         br.close()
 
+FILL = """(target => { const S = PO_UI.state; const jobs = ['ae','consultant','consultant','accountant','hr_officer','sr_consultant','sales_coord','it_specialist','secretary','consultant','ae','pm'];
+  let i = 0, g = 0; while (PO.desksAt13(S, 'hq') < target && g++ < 200) { const tpl = jobs[i++ % jobs.length]; const r = PO.addPosition(S, tpl, PO.defaultMgr13(S, tpl)); if (r.err) return r.err; const c = S.cands.filter(c => c.forPos === r.id)[0]; if (c) { c.interviewed = true; const h = PO.hire(S, c.id, r.id); if (h && h.pid) { S.people[h.pid].sick = 0; S.people[h.pid].offWhy = null; } } }
+  PO_UI.render(); return PO.desksAt13(S, 'hq'); })"""
+INFO = "(() => { const i = PO_OFFICE.info(); return { desks: i.desks, floor: i.floor, grid: i.grid, mode: i.mode, over: i.over, fixtures: i.fixtures, tables: i.tables, people: i.people, zones: i.zones, ok: i.ok, path: PO_OFFICE.pathOk(), speed: i.speed, frames: i.frames }; })()"
+
+def run_floor(width, height, tag):
+    """The office itself (switched on): a fixed floor per office size, packed when over capacity; names on hover; people at the game's speed."""
+    phone = width < 900
+    with sync_playwright() as pw:
+        br = pw.chromium.launch(executable_path='/usr/bin/google-chrome', headless=True, args=['--no-sandbox'])
+        c = br.new_context(viewport={'width': width, 'height': height}, is_mobile=phone, has_touch=phone)
+        pg = c.new_page(); pg.route('**/*', lambda r: r.continue_() if r.request.url.startswith(BASE) else r.abort())
+        pg.on('pageerror', lambda e: errors.append(f'[{tag}] floor pageerror: {e}'))
+        pg.on('console', lambda m: errors.append(f'[{tag}] floor console: {m.text}') if m.type == 'error' and 'net::' not in m.text and 'Failed to load resource' not in m.text else None)
+        pg.goto(BASE + '/admin'); pg.wait_for_selector('#si-pass'); pg.fill('#si-pass', os.environ['ADMIN_PASSCODE']); pg.fill('#si-code', totp()); pg.click('#si-go'); pg.wait_for_selector('.ad11 .at-top', timeout=15000)
+        pg.goto(BASE + '/admin/pitch#new=q'); pg.wait_for_selector('.app', timeout=30000); wf(pg, "PO_UI.UI.dlg && PO_UI.UI.dlg.type === 'tut'")
+        pg.evaluate("PO_UI.ACT.tutSkip()"); pg.click('[data-act=objPick][data-id=people]'); pg.click('[data-act=commit9]'); pg.wait_for_timeout(600)
+        pg.evaluate("PO_UI.state.cash = 9e7; PO_UI.UI.open12 = false; PO_UI.render()"); wf(pg, "window.PO_OFFICE && PO_OFFICE.ok && PO_OFFICE.info().desks > 0", 20000)
+        SH = ROOT / 'shots'
+        def look(name, keep=True):
+            pg.evaluate("PO_UI.UI.open12 = false; PO_UI.UI.bell = false; PO_UI.render()"); pg.wait_for_timeout(1400); i = pg.evaluate(INFO)
+            if keep: pg.screenshot(path=str(SH / f'b9-{tag}-floor-{name}.png'))
+            return i
+        i0 = look('small-start')
+        ok(i0['floor'] == '6x4' and i0['grid'] == '39x21' and i0['mode'] == 0 and i0['fixtures'] == 1 and i0['desks'] == pg.evaluate("PO.desksAt13(PO_UI.state, 'hq')"), f'[{tag}] floor: a small office is one fixed floor, a desk for every seat: {i0}')
+        want = {'small': (0, '6x4', 24, 30), 'medium': (1, '8x5', 38, 47), 'large': (2, '10x6', 60, 75)}
+        for nm, (lv, fl, cap, lim) in want.items():
+            pg.evaluate(f"PO_UI.state.locs.hq.office = {lv}")
+            ok(pg.evaluate(FILL + f"({cap})") == cap, f'[{tag}] floor {nm}: filled to its capacity of {cap}')
+            a = look(f'{nm}-full', keep=not phone or nm == 'small')
+            ok(a['floor'] == fl and a['desks'] == cap and a['mode'] == 0 and a['over'] == 0 and a['path'], f'[{tag}] floor {nm}, full: {cap} desks as built, nobody over: {a}')
+            ok(pg.evaluate(FILL + f"({lim})") == lim and 'no room for another desk' in pg.evaluate("JSON.stringify(PO.addPosition(PO_UI.state, 'consultant', 'hd'))"), f'[{tag}] floor {nm}: desks up to {lim}, then refused')
+            b = look(f'{nm}-over', keep=not phone or nm == 'small')
+            ok(b['grid'] == a['grid'] and b['desks'] == lim and b['mode'] >= 1 and b['fixtures'] == 0 and b['over'] == lim - cap and b['path'], f'[{tag}] floor {nm}, over: the walls do not move, the rows close up, {lim - cap} desks over: {b}')
+            ok(pg.evaluate("PO_UI.state.order.filter(id => ['co', 'it'].includes(PO_UI.state.pos[id].dept)).length") >= 2 and b['zones'] >= 6, f'[{tag}] floor {nm}: CEO Office and IT are groups of their own on the floor')
+        ok(b['tables'] == 2, f'[{tag}] floor large: the meeting area has two tables')
+        f0 = pg.evaluate("PO_OFFICE.info().frames"); pg.wait_for_timeout(2000); fps = (pg.evaluate("PO_OFFICE.info().frames") - f0) / 2
+        print(f'  [{tag}] frames a second with {b["people"]} people on the large floor, drawn on the CPU of this test machine: {fps:.1f}', flush=True)
+        ok(fps >= 3, f'[{tag}] floor: the full large floor still draws ({fps:.1f} frames a second on this test machine)')
+        pg.evaluate("PO_UI.UI.speed = 4; PO_UI.render()"); pg.wait_for_timeout(300); ok(pg.evaluate("PO_OFFICE.info().speed") == 4, f'[{tag}] people move at the game speed (4 times)')
+        pg.evaluate("PO_UI.UI.speed = 1; PO_UI.render()")
+        spot = pg.evaluate("""(() => { const a = PO_OFFICE.actors.filter(x => x.st === 'sit' && !x.boss)[2]; const v = a.g.position.clone(); v.y += 0.85; v.project(PO_OFFICE.camera); const r = PO_OFFICE.el.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; })()""")
+        if phone:
+            pg.touchscreen.tap(spot[0], spot[1]); pg.wait_for_timeout(500)
+            ok(pg.evaluate("!document.getElementById('office12-tip') || document.getElementById('office12-tip').hidden"), f'[{tag}] no name label on touch'); pg.evaluate("PO_UI.UI.open12 = false; PO_UI.UI.dlg = null; PO_UI.render()")
+        else:
+            pg.mouse.move(spot[0] - 3, spot[1] - 3); pg.mouse.move(spot[0], spot[1]); pg.wait_for_timeout(600)
+            tip = pg.evaluate("(() => { const t = document.getElementById('office12-tip'), h = PO_OFFICE.info().hover; return [t && !t.hidden ? t.textContent : '', h && PO_UI.state.people[h] ? PO_UI.state.people[h].name : '']; })()")
+            ok(tip[0] != '' and tip[0] == tip[1], f'[{tag}] hovering over a person shows their name: {tip}')
+            pg.screenshot(path=str(SH / f'b9-{tag}-floor-hover.png'))
+            pg.mouse.move(5, height - 5); pg.wait_for_timeout(400); ok(pg.evaluate("document.getElementById('office12-tip').hidden"), f'[{tag}] the name goes when the mouse leaves')
+        br.close()
+
 def fresh(width, height, tag):
     subprocess.run(['psql', os.environ['DATABASE_URL'], '-qc', 'DROP TABLE IF EXISTS po_runs, po_testers, po_codes, po_attempts, po_migrations CASCADE'], check=True)
     srv = subprocess.Popen(['node', str(ROOT / 'scripts' / 'dev-server.js')], env=dict(os.environ, PORT=str(PORT)), stdout=subprocess.PIPE)
     srv.stdout.readline()
-    try: run(width, height, tag)
+    try: (run_floor if FLOOR else run)(width, height, tag)
     except Exception as e: import traceback; errors.append(f'[{tag}] stopped: {type(e).__name__}: {str(e)[:300]} | ' + ' | '.join(l.strip()[:160] for l in traceback.format_exc().splitlines()[-4:-1]))
     finally: srv.kill(); srv.wait()
-which = sys.argv[1] if len(sys.argv) > 1 else 'all'; t0 = time.time()
+which = sys.argv[1] if len(sys.argv) > 1 else 'all'; t0 = time.time(); FLOOR = False
 if which in ('desk', 'all'): fresh(1440, 900, 'desk')
 if which in ('phone', 'all'): fresh(390, 844, 'phone')
+FLOOR = True
+if which in ('floor', 'floor-desk', 'all'): fresh(1440, 900, 'desk')
+if which in ('floor', 'floor-phone', 'all'): fresh(390, 844, 'phone')
 for e in errors: print('ERROR', e[:500])
 print(f'BUILD 9 SCREENS: {passed[0]} checks passed, {len(errors)} failed, {time.time() - t0:.0f} s')
 sys.exit(1 if errors else 0)

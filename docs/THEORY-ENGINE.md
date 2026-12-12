@@ -214,6 +214,23 @@ Deferred: job design (variety, identity, significance, autonomy, feedback) is no
 
 Out of scope for Build 9.
 
+## Departments and desks (v0.13.1)
+
+Not a theory of its own: the rules for a second head in a department and for how many desks an office holds. Crowding itself is part of T4 (the unmet need for space: `T4.crowd1`, `T4.crowd2`, `T4.crowdStep`).
+
+| Weight | Value |
+|---|---|
+| `ORG.limit` | 1.25 |
+| `ORG.twoAlign` | 1.2 |
+| `ORG.twoUnc` | 0.5 |
+| `ORG.passedInter` | -8 |
+| `ORG.passedDist` | -6 |
+| `ORG.passedMorale` | -6 |
+| `ORG.passedSting` | 1 |
+| `ORG.tie` | -30 |
+
+`limit`: desks may reach this many times the office capacity (24 to 30, 38 to 47, 60 to 75). `twoAlign`, `twoUnc`: what two heads in one department cost each week (alignment points, uncertainty points). `passed*`: what the head already there feels when a second head is opened. `tie`: how the two heads start with each other.
+
 ## Lead times
 
 Paid when ordered; working, and costing upkeep, from the ready week. No lead time is above 4 weeks.

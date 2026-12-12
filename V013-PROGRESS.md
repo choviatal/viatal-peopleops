@@ -164,3 +164,63 @@ Weights (final values; the same table is in docs/THEORY-ENGINE.md, written from 
 | T4.fix | 45 |
 | T4.fixDecay | 0.1 |
 | T4.morale | 60 |
+
+
+# v0.13.1: Cho's review of the preview (12 Dec 2026)
+
+Comments sent 08:33, 09:02 and 09:07 ("confirm, build"). Same branch (build9-people-engine), same preview. Not merged.
+
+| Item | State | Note |
+|---|---|---|
+| Skill gauge drawn as wide bars | fixed | Build 8's dashboard grid class (.s4) clashed with the gauge's level-4 class. The grid is now .g4t. |
+| "no weekly need" over the border on a phone | fixed | The note wraps inside its column; the add button stays on the row. |
+| Calendar cells | fixed | One fixed size on the whole calendar (72 px desktop, 86 px phone). A long title shrinks, then is cut. |
+| Org chart resets after a move | fixed | A move, an assignment, a hire or a new seat keeps position and zoom. Fit only on first open, the fit button, or a window resize before the player has zoomed. |
+| New position window | done | Jobs in sections (CEO Office, Sales, Delivery, Finance, HR & Admin, IT); "Reports to" follows the job to its head; head jobs listed first. |
+| CEO Office, IT | done | Groups of their own on the chart and the floor. Secretary to the CEO: CEO Office. IT Specialist and IT Manager: IT. Admin & IT Officer stays HR & Admin. Thai: สำนักงานประธานบริหาร, ฝ่ายไอที, ผู้จัดการฝ่ายไอที (Cho, 12 Dec). |
+| A second head | done | Any head job can be opened where a head already is: reports to the CEO, stays in the department. Costs in ORG.* below. |
+| Office floor | done | Fixed floor per office: 6x4, 8x5, 10x6 desk places, with the CEO's room and a meeting area. Spare places hold a cabinet. Over capacity the cabinets go and the rows close up. Walls never move. |
+| Desk limit, crowding | done | Seats can be opened up to a quarter over capacity (30, 47, 75). Each person over: 15 points on the unmet need for space for the first two, 25 after. The older morale and task cost counts up to 6 over. |
+| 1:1 window | done | Order: How often, Talk about, A recent event, Their team, About the person. Agree a target is a line with a switch (Steady, Stretch, Extreme). A figure from the dashboard is a line: list on desktop, drop-down on phone. |
+| Promises | done | A tick box on the row it is about (a problem, their ask, their workload, pay or skills, the team's workload, an open seat), each with its own kept rule. The separate promise list is gone. |
+| 1:1 from the calendar | done | A double click or double tap opens the editing window, with Move, Copy and Remove. |
+| Office details | done | No chairs (stools stay), no door leaf (frame stays), a name under the mouse on a desktop, a three-position speed switch on a desktop, people move at the game speed. |
+
+Rulings (v0.13.1)
+- Ruling: IT has no weekly team direction. I had told Cho it would (gap check, point 5). Why: a direction needs three new options with their own effects in five rule functions and the direction screen: new game content, not a fix. What IT does get: its own group, its own manager, the manager as default for IT seats, and the IT Manager reporting for IT in the management meeting. Cost if wrong: one more build item.
+- Ruling: CEO Office and IT are groups, not teams in the team-level rules (team events, alignment drift from the head, requests from heads). The four original departments and the branch stay the only teams there. Cost if wrong: IT people get person-level rules only.
+- Ruling: the CEO Office has its own group id (co). The CEO's own record stays where it was (exec), so none of the CEO's own numbers change.
+- Ruling: the sizes of the second-head costs (ORG.*) are starting values checked by rule tests only. No bot opens a second head, so they were not tuned with bots as I said they would be. Cost if wrong: the cost is too soft or too hard until someone plays it.
+- Ruling: a promotion review can no longer be promised from the 1:1 window (it was not in the agreed table). The rule for it stays for 1:1s saved by the first preview.
+- Ruling: the desk limit counts seats, filled or open; the crowding cost counts people, as before.
+- Ruling: a floor beyond its limit (only possible in a save from before this build) closes up columns too; a seat beyond even that gets no desk.
+
+Measured: crowding (sensible bot, 20 seeds, 1-year game, the office held at N people over capacity all year)
+| Over capacity | Unmet need for space | Morale | Complaints about the workplace | Tasks landed | Survived |
+|---|---|---|---|---|---|
+| 0 | 27 | 71.8 | 3.0 | 2,733 | 20 of 20 |
+| 2 | 50 | 69.2 | 21.9 | 2,670 | 20 of 20 |
+| 4 | 91 | 62.9 | 31.2 | 2,486 | 17 of 20 |
+| 6 | 100 | 59.4 | 26.1 | 2,183 | 14 of 20 |
+Resignations did not rise with crowding (3.6, 3.9, 3.2, 3.0 a game).
+
+Frames a second with 73 people on the large floor, drawn on the CPU of the test machine (no graphics card): 8.5 to 9.5 in a full desktop window, 15 to 18.5 at phone size. Build 8 measured about 8 and 30 to 39 with 13 people. Not measured on a real phone.
+
+Bot results after v0.13.1 (20 seeds, 1-year Revenue game)
+| Bot | Survived | Avg end week | Resignations (20 games) | Effort at end | Tasks landed | Complaints | Fair-rules trust | Objective |
+| promise keeper | 20 of 20 | 52 | 81 | 1.100 | 2741 | 539 | 69.2 | 89.3% |
+| promise breaker | 20 of 20 | 52 | 103 | 1.024 | 2732 | 599 | 63.7 | 84.4% |
+| comfort rooms bought | 18 of 20 | 49 | 80 | 1.072 | 2579 | 484 | 62.6 | 87.5% |
+| no comfort rooms | 20 of 20 | 52 | 75 | 1.069 | 2767 | 553 | 63.3 | 90.2% |
+| explains bad news | 20 of 20 | 52 | 68 | 1.080 | 2744 | 605 | 72.6 | 88.2% |
+| message only | 19 of 20 | 51 | 125 | 1.066 | 2674 | 557 | 62.2 | 86.4% |
+| by the book | 20 of 20 | 52 | 66 | 1.073 | 2749 | 583 | 65.3 | 87.9% |
+| case by case, reasons given | 20 of 20 | 52 | 67 | 1.072 | 2720 | 583 | 65.6 | 84.3% |
+| case by case, no reasons | 20 of 20 | 52 | 73 | 1.061 | 2722 | 588 | 56.1 | 87.2% |
+| does nothing | 0 of 20 | 14 | 48 | 0.913 | 517 | 111 | 32.9 | 48.3% |
+| hands-on | 20 of 20 | 52 | 62 | 1.091 | 2770 | 540 | 69.0 | 93.1% |
+| delegating | 20 of 20 | 52 | 56 | 1.071 | 2734 | 564 | 63.7 | 89.9% |
+Older bots, 30 seeds: nothing 0, autopilot 6, casual 23, sensible 30, builder 30 (unchanged from v0.13).
+
+Tests (final pass, 12 Dec): offline md5 unchanged; ACTIONS OK; THEORY OK 424 checks (new blocks: org, promise); API OK 105; ONLINE ERRORS 0; Build 8 suite 229 of 229; Build 9 screens 182 of 182, twice (desktop and phone, with the office floor checks and pictures of every floor full and over capacity).
+Test expectations changed: test/build9.py 1:1 checks rewritten for the new window; test/theory.js names the top target Extreme; the Build 8 dashboard grid class is g4t.
