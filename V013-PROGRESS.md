@@ -239,3 +239,23 @@ Measured (sensible bot, 20 seeds, 1-year game, crowding forced to the number in 
 Side effect: a company held at 6 over all year now survives 10 of 20 games (14 before), because the people who leave also take their work with them.
 
 Tests on the final code (12 Dec): offline md5 unchanged; ACTIONS OK; older bots nothing 0, autopilot 6, casual 23, sensible 30, builder 30 of 30 (unchanged); FLOOR OK 146 of 146 and 10 of 10; THEORY OK 426 checks (2 new in the org block); API OK 105; ONLINE ERRORS 0; Build 9 screens 182 of 182 (once). The Build 8 office suite was not run again: the change touches rules only, no screen.
+
+## v0.13.3: departments stand apart with their names on the floor; the speed switch (12 Dec 2026, Cho's two comments of 12:20)
+
+Branch `v0133-department-labels`, cut from main after the v0.13 merge. Not merged.
+
+1. Speed switch (desktop): 1x, 2x and 4x sat 10 px left of the middle of their part. Cause: `style.css` left-aligns every button and the switch never said otherwise. Fix: `.spdsw button { text-align: center }` in `office.css`. New check measures the offset of each label and of the knob (was -10.07 px, now within 1 px).
+2. Office floor, as built (not over capacity), `src/office-scene.js`:
+   - The seats still fill column by column, department after department. After each department the plan now leaves the rest of the column (the next department starts a new column), or one place, or nothing: `spread()` takes the most the free places allow (a name counts 2, a new column 1.5, a one-place gap 1), so the gaps close one by one as the office fills.
+   - With whole columns to spare, the first stays empty in front of the last column (CEO Office and cabinets), the others go between the departments from the left.
+   - Each department's floor is one coloured mat with a channel of plain floor (0.4 m between columns) where it meets another department.
+   - The name is painted flat on the floor in the department's colour, where desks, people and cabinets do not hide it from the front right (`band()`): a free place after the department's desks, or the strip along the front edge of the floor below the columns it reaches the end of. Letters are 0.5 m at full size; two words go on two lines when that comes out bigger. A department with less than 0.3 m of clear floor has no name.
+   - Over capacity (the rows closed up): the old fill, no gaps, no names.
+   - three.js bundle: `CanvasTexture` added to `office-three.entry.js`.
+Rulings (mine, no question asked):
+   - "Separate" read as: the departments are apart while there is room, not only labelled. Cost if wrong: the plan goes back to one block with names on it.
+   - Names are painted on the floor, not floating tags, because "too packed to see the label" describes something in the room. Cost: on a phone at full view the letters are about 6 px, readable only after zooming in.
+   - At exactly full capacity the departments that reach the front edge keep their name there (3 of 6 in the small test office); the others have none.
+   - No change to the rules of the game, to the cabinets or to the over-capacity picture.
+Tests (12 Dec, final code): offline md5 unchanged; ACTIONS OK; wording check OK; API OK 105; ONLINE ERRORS 0; Build 8 suite 229 of 229; Build 9 suite 202 of 202, twice (20 new checks: the switch, names at the start on both sizes, paint in the department's colour, the plan with room / full / one free place / too many seats, a bigger office with the same people, names at full, none over capacity). Engine files untouched, so the bot tables were not run again.
+Not checked: the names in the game's own display font (the test machine cannot load web fonts, it draws them in the system font); a real phone.

@@ -153,6 +153,9 @@ def run(width, height, tag):
         ok((pill and not sw) if phone else (sw and not pill), f'[{tag}] speed: ' + ('a tap button on a phone' if phone else 'a three-position switch on a desktop'))
         if not phone:
             g.click('.spdsw button[data-v="4"]'); g.wait_for_timeout(150); ok(g.evaluate("PO_UI.UI.speed") == 4 and g.get_attribute('.spdsw', 'data-v') == '4' and g.get_attribute('.spdsw button[data-v="4"]', 'aria-checked') == 'true', f'[{tag}] speed: the switch moves to 4 times')
+            g.wait_for_timeout(300)
+            mid = g.evaluate("""(() => { const sw = document.querySelector('.spdsw'), k = sw.querySelector('i').getBoundingClientRect(); return Array.from(sw.querySelectorAll('button')).map(b => { const r = document.createRange(); r.selectNodeContents(b); const t = r.getBoundingClientRect(), q = b.getBoundingClientRect(); return [+((t.left + t.right) / 2 - (q.left + q.right) / 2).toFixed(2), +((t.top + t.bottom) / 2 - (q.top + q.bottom) / 2).toFixed(2), b.getAttribute('aria-checked') === 'true' ? +((k.left + k.right) / 2 - (q.left + q.right) / 2).toFixed(2) : 0]; }); })()""")
+            ok(len(mid) == 3 and all(abs(m[0]) <= 1 and abs(m[1]) <= 1.5 and abs(m[2]) <= 1 for m in mid), f'[{tag}] speed: 1x, 2x and 4x each sit in the middle of their part of the switch, and the knob sits on the chosen one (offsets in px: {mid})')
 
         # a new position: sections, the head as default manager, a second head, the CEO Office
         g.evaluate("PO_UI.go('org'); PO_UI.ACT.addPosAsk()"); g.wait_for_selector('.dlg select[data-f=tpl]')
@@ -224,7 +227,19 @@ def run(width, height, tag):
 FILL = """(target => { const S = PO_UI.state; const jobs = ['ae','consultant','consultant','accountant','hr_officer','sr_consultant','sales_coord','it_specialist','secretary','consultant','ae','pm'];
   let i = 0, g = 0; while (PO.desksAt13(S, 'hq') < target && g++ < 200) { const tpl = jobs[i++ % jobs.length]; const r = PO.addPosition(S, tpl, PO.defaultMgr13(S, tpl)); if (r.err) return r.err; const c = S.cands.filter(c => c.forPos === r.id)[0]; if (c) { c.interviewed = true; const h = PO.hire(S, c.id, r.id); if (h && h.pid) { S.people[h.pid].sick = 0; S.people[h.pid].offWhy = null; } } }
   PO_UI.render(); return PO.desksAt13(S, 'hq'); })"""
-INFO = "(() => { const i = PO_OFFICE.info(); return { desks: i.desks, floor: i.floor, grid: i.grid, mode: i.mode, over: i.over, fixtures: i.fixtures, tables: i.tables, people: i.people, zones: i.zones, ok: i.ok, path: PO_OFFICE.pathOk(), speed: i.speed, frames: i.frames }; })()"
+INFO = "(() => { const i = PO_OFFICE.info(); return { desks: i.desks, floor: i.floor, grid: i.grid, mode: i.mode, over: i.over, fixtures: i.fixtures, tables: i.tables, people: i.people, zones: i.zones, ok: i.ok, path: PO_OFFICE.pathOk(), speed: i.speed, frames: i.frames, names: i.names, sizes: i.nameSize, how: i.how, spare: i.spareCols }; })()"
+NAMES = """(() => { const i = PO_OFFICE.info(), S = PO_UI.state, r = PO_OFFICE.el.getBoundingClientRect();
+  const on = [...new Set(S.order.filter(id => id !== 'ceo' && PO.locOfUnit(S, S.pos[id].dept) === 'hq').map(id => S.pos[id].dept))];
+  return { names: i.names, on, at: i.names.map(d => { const p = PO_OFFICE.nameAt(d); return p ? [Math.round(p.x), Math.round(p.y), p.x > r.left && p.x < r.right && p.y > r.top && p.y < r.bottom, PO_DATA.DEPTS[d].color] : null; }) }; })()"""
+def painted(path, at, tol=46):
+    """How many dots of the picture near a name are in the department's own colour (the paint of the name)."""
+    from PIL import Image
+    im = Image.open(path).convert('RGB'); n = 0; c = tuple(int(at[3][k:k + 2], 16) for k in (1, 3, 5))
+    for y in range(max(0, at[1] - 26), min(im.height, at[1] + 27)):
+        for x in range(max(0, at[0] - 44), min(im.width, at[0] + 45)):
+            q = im.getpixel((x, y))
+            if abs(q[0] - c[0]) + abs(q[1] - c[1]) + abs(q[2] - c[2]) <= tol: n += 1
+    return n
 
 def run_floor(width, height, tag):
     """The office itself (switched on): a fixed floor per office size, packed when over capacity; names on hover; people at the game's speed."""
@@ -246,15 +261,31 @@ def run_floor(width, height, tag):
             return i
         i0 = look('small-start')
         ok(i0['floor'] == '6x4' and i0['grid'] == '39x21' and i0['mode'] == 0 and i0['fixtures'] == 1 and i0['desks'] == pg.evaluate("PO.desksAt13(PO_UI.state, 'hq')"), f'[{tag}] floor: a small office is one fixed floor, a desk for every seat: {i0}')
+        # v0.13.3: the departments stand apart while the floor has room, each with its name on the floor
+        nm = pg.evaluate(NAMES)
+        ok(sorted(nm['names']) == sorted(nm['on']) and all(a and a[2] for a in nm['at']) and 'none' not in i0['how'] and min(i0['sizes']) >= 0.3, f'[{tag}] floor at the start: every department has its name on the floor, in view, and a gap or a new column after it: {nm} {i0["how"]} {i0["sizes"]}')
+        if not phone:
+            dots = [painted(str(SH / f'b9-{tag}-floor-small-start.png'), a) for a in nm['at']]
+            print(f'  [{tag}] names on the floor at the start, [x, y, in view, colour]: {nm["at"]}; dots in that colour near each: {dots}', flush=True)
+            ok(min(dots) >= 30, f'[{tag}] floor at the start: each name is painted in its department\'s colour (dots in that colour near each name: {dots})')
+        sp = pg.evaluate("""(() => { const mk = (cols, rows) => { const s = []; for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) s.push({ c, r, end: r === rows - 1 }); return s; }, cl = {0:1,1:1,2:1,3:1,4:1,5:1}, g = a => a.map((n, i) => ({ dept: 'd' + i, seats: Array(n).fill(0) }));
+          const roomy = PO_OFFICE.spread(g([3, 5, 2]), mk(6, 4), cl), full = PO_OFFICE.spread(g([8, 8, 8]), mk(6, 4), cl), tight = PO_OFFICE.spread(g([5, 5, 5, 5, 3]), mk(6, 4), cl), over = PO_OFFICE.spread(g([9, 8, 8]), mk(6, 4), cl);
+          return { roomy: roomy.how, full: full.how, tight: [tight.used, tight.how.filter(h => h !== 'none').length], over: over }; })()""")
+        ok(sp['roomy'] == ['break', 'break', 'gap'] and sp['full'] == ['end', 'end', 'end'] and sp['tight'][0] <= 24 and sp['tight'][1] >= 1 and sp['over'] is None, f'[{tag}] floor plan: with room every department starts a new column; a full floor has no gaps; one free place goes to one gap; too many seats is refused: {sp}')
+        pg.evaluate("PO_UI.state.locs.hq.office = 1; PO_UI.render()"); m0 = look('medium-start', keep=not phone); nm1 = pg.evaluate(NAMES)
+        ok(m0['mode'] == 0 and m0['spare'] >= 1 and sorted(m0['names']) == sorted(nm1['on']) and all(a and a[2] for a in nm1['at']), f'[{tag}] floor, a bigger office with the same people: whole empty columns between the departments, every name on the floor: {m0}')
+        pg.evaluate("PO_UI.state.locs.hq.office = 0; PO_UI.render()")
         want = {'small': (0, '6x4', 24, 30), 'medium': (1, '8x5', 38, 47), 'large': (2, '10x6', 60, 75)}
         for nm, (lv, fl, cap, lim) in want.items():
             pg.evaluate(f"PO_UI.state.locs.hq.office = {lv}")
             ok(pg.evaluate(FILL + f"({cap})") == cap, f'[{tag}] floor {nm}: filled to its capacity of {cap}')
             a = look(f'{nm}-full', keep=not phone or nm == 'small')
             ok(a['floor'] == fl and a['desks'] == cap and a['mode'] == 0 and a['over'] == 0 and a['path'], f'[{tag}] floor {nm}, full: {cap} desks as built, nobody over: {a}')
+            fn = pg.evaluate(NAMES); ok(len(a['names']) >= 1 and len(a['names']) <= len(fn['on']) and all(x and x[2] for x in fn['at']) and a['spare'] == 0, f'[{tag}] floor {nm}, full: no empty columns left; the departments that reach the front edge keep their name there: {a["names"]} of {fn["on"]}')
             ok(pg.evaluate(FILL + f"({lim})") == lim and 'no room for another desk' in pg.evaluate("JSON.stringify(PO.addPosition(PO_UI.state, 'consultant', 'hd'))"), f'[{tag}] floor {nm}: desks up to {lim}, then refused')
             b = look(f'{nm}-over', keep=not phone or nm == 'small')
             ok(b['grid'] == a['grid'] and b['desks'] == lim and b['mode'] >= 1 and b['fixtures'] == 0 and b['over'] == lim - cap and b['path'], f'[{tag}] floor {nm}, over: the walls do not move, the rows close up, {lim - cap} desks over: {b}')
+            ok(b['names'] == [], f'[{tag}] floor {nm}, over capacity: too packed for names, none is drawn: {b["names"]}')
             ok(pg.evaluate("PO_UI.state.order.filter(id => ['co', 'it'].includes(PO_UI.state.pos[id].dept)).length") >= 2 and b['zones'] >= 6, f'[{tag}] floor {nm}: CEO Office and IT are groups of their own on the floor')
         ok(b['tables'] == 2, f'[{tag}] floor large: the meeting area has two tables')
         f0 = pg.evaluate("PO_OFFICE.info().frames"); pg.wait_for_timeout(2000); fps = (pg.evaluate("PO_OFFICE.info().frames") - f0) / 2

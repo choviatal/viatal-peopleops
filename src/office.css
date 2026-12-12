@@ -162,7 +162,7 @@ html.no-office12 #office12 { display: none; }
 .tip12[hidden] { display: none; }
 /* v0.13.1: the speed as a three-position slide switch on a desktop; a phone keeps its tap button */
 .spdsw { position: relative; display: none; grid-template-columns: repeat(3, 34px); align-items: center; height: 28px; padding: 2px; border-radius: 999px; background: var(--rule-2, #E3E8E7); border: 1px solid var(--rule, #D5DCDB); vertical-align: middle; }
-.spdsw button { position: relative; z-index: 1; height: 22px; border: 0; background: transparent; font: 600 11.5px/1 var(--mono, monospace); color: var(--ink-3, #6B7B7C); cursor: pointer; border-radius: 999px; padding: 0; }
+.spdsw button { position: relative; z-index: 1; height: 22px; border: 0; background: transparent; font: 600 11.5px/22px var(--mono, monospace); color: var(--ink-3, #6B7B7C); cursor: pointer; border-radius: 999px; padding: 0; text-align: center; }   /* v0.13.3: every button in the game is left-aligned by default; these three sit in the middle of their part */
 .spdsw button[aria-checked="true"] { color: #fff; }
 .spdsw i { position: absolute; top: 2px; left: 2px; width: 34px; height: 22px; border-radius: 999px; background: var(--ink, #172629); transition: transform .18s var(--ease, ease); }
 .spdsw[data-v="2"] i { transform: translateX(34px); } .spdsw[data-v="4"] i { transform: translateX(68px); }
