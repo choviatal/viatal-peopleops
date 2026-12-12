@@ -33,6 +33,30 @@
      the walls do not move, so the room is visibly packed. */
   var FLOOR = [{ c: 6, r: 4 }, { c: 8, r: 5 }, { c: 10, r: 6 }];
   O.floorOf = function (S) { var lv = (S.locs && S.locs.hq && S.locs.hq.office) || 0, F = FLOOR[Math.min(FLOOR.length - 1, lv)], cap = E.officeCap ? E.officeCap(S, 'hq') : 24; return { c: F.c, r: F.r, cap: cap, lv: lv }; };
+  /* v0.13.3: while the floor has room, the departments stand apart. The seats still fill column by column, department after department.
+     After each department the plan leaves, in this order of choice: the rest of the column (the next one starts a new column), one place, or nothing.
+     It takes the most the free places allow, so the gaps close one by one as the office fills. What counts: a name for the department (2), and a gap
+     after it (1.5 for the rest of the column, 1 for one place). A department has a name when the place after its last desk is free, or when it holds
+     the last place of a column with nothing below it: the name then goes on the strip along the front edge of the floor.
+     groups: [{ dept, seats }]; slots: the free places in column order, { c, r, end: the last free place of its column }; clear[c]: nothing stands below that column's last free place. */
+  function spread(groups, slots, clear) {
+    var m = groups.length, memo = {};
+    function go(i, p) {
+      var key = i + ':' + p; if (key in memo) return memo[key];
+      var e = p + groups[i].seats.length, best = null, edge = false, opts;
+      if (e > slots.length) return (memo[key] = null);
+      for (var k = p; k < e; k++) if (slots[k].end && clear[slots[k].c]) edge = true;
+      var last = slots[e - 1], more = i < m - 1;
+      if (last.end) opts = [{ how: 'end', p: e, v: (edge ? 2 : 0) + (more ? 1.5 : 0) }];
+      else if (!more) opts = [{ how: 'gap', p: e, v: 2 }];                       /* the place after the last department is free anyway */
+      else { var q = e; while (!slots[q].end) q++; opts = [{ how: 'break', p: q + 1, v: 3.5 }, { how: 'gap', p: e + 1, v: 3 }, { how: 'none', p: e, v: edge ? 2 : 0 }]; }
+      if (!more) return (memo[key] = { v: opts[0].v, used: e, how: [opts[0].how] });
+      opts.forEach(function (o) { var rest = go(i + 1, o.p); if (!rest) return; var v = o.v + rest.v; if (!best || v > best.v || (v === best.v && rest.used < best.used)) best = { v: v, used: rest.used, how: [o.how].concat(rest.how) }; });
+      return (memo[key] = best);
+    }
+    return m ? go(0, 0) : { v: 0, used: 0, how: [] };
+  }
+  O.spread = spread;
   function plan(S) {
     var Z = seatsOf(S), F = O.floorOf(S), AX = 1, x0 = 2, z0 = 3, areaW = F.c * 4, areaD = Math.max(F.r * 4, 16);   /* a walkway along the back wall, where the door is; otherwise the desks reach the walls */
     var seats = [], co = Z.by.co || []; Z.order.forEach(function (d) { if (d !== 'co') seats = seats.concat(Z.by[d]); });
@@ -44,19 +68,80 @@
     var gw = rx + 9 + 2, gd = z0 + areaD + 2, blocked = new Uint8Array(gw * gd), chair = new Uint8Array(gw * gd);
     function blk(x, z) { if (x >= 0 && z >= 0 && x < gw && z < gd) blocked[z * gw + x] = 1; }
     for (var i = 0; i < gw; i++) { blk(i, 0); blk(i, gd - 1); } for (var j = 0; j < gd; j++) { blk(0, j); blk(gw - 1, j); }
-    /* the places, column by column from the left; the last ones of the last column hold the cabinets; the CEO Office sits at the top of the column beside the CEO's room */
-    var places = [], used = {}, fixtures = [], tiles = [], desks = [];
+    /* the places, column by column from the left; the last ones of the last column hold the cabinets; the CEO Office sits at the top of the column beside the CEO's room.
+       As built (mode 0) the departments stand apart with their names on the floor (spread, names); over capacity the seats simply fill the places in order. */
+    var places = [], used = {}, fixed = {}, fixtures = [], tiles = [], desks = [], labels = [], occ = {};
     for (var c = 0; c < cols; c++) for (var r = 0; r < rows; r++) places.push({ c: c, r: r });
-    for (i = 0; i < spare; i++) { var fp = places[places.length - 1 - i]; used[fp.c + ':' + fp.r] = 1; fixtures.push({ x: x0 + fp.c * M.mw + 1, z: z0 + fp.r * M.md }); blk(x0 + fp.c * M.mw, z0 + fp.r * M.md); blk(x0 + fp.c * M.mw + 1, z0 + fp.r * M.md); blk(x0 + fp.c * M.mw + 2, z0 + fp.r * M.md); }
+    for (i = 0; i < spare; i++) { var fp = places[places.length - 1 - i]; used[fp.c + ':' + fp.r] = 1; fixed[fp.c + ':' + fp.r] = 1; fixtures.push({ x: x0 + fp.c * M.mw + 1, z: z0 + fp.r * M.md }); blk(x0 + fp.c * M.mw, z0 + fp.r * M.md); blk(x0 + fp.c * M.mw + 1, z0 + fp.r * M.md); blk(x0 + fp.c * M.mw + 2, z0 + fp.r * M.md); }
     function put(q, pl) {
       used[pl.c + ':' + pl.r] = 1; var ox = x0 + pl.c * M.mw, oz = z0 + pl.r * M.md;
       blk(ox, oz); blk(ox + 1, oz); blk(ox + 2, oz); chair[(oz + 1) * gw + ox + 1] = 1;
       desks.push({ pos: q.id, dept: q.dept, cx: ox + 1, cz: oz, sx: ox + 1, sz: oz + 1, holder: q.holder || null });
-      tiles.push({ x: ox, z: oz, w: M.mw, d: M.md, dept: q.dept });
+      tiles.push({ x: ox, z: oz, w: M.mw, d: M.md, dept: q.dept, c: pl.c, r: pl.r }); occ[pl.c + ':' + pl.r] = q.dept;
     }
-    co.forEach(function (q, k) { var pl = { c: cols - 1, r: k }; if (k < rows && !used[pl.c + ':' + pl.r]) put(q, pl); else seats.push(q); });
-    var free = places.filter(function (pl) { return !used[pl.c + ':' + pl.r]; });
-    seats.forEach(function (q, k) { if (free[k]) put(q, free[k]); });          /* a seat beyond even the tightest floor gets no desk: the rules do not let it come to that */
+    /* v0.13.3: the name of a department, flat on clear floor in front of its desks.
+       Seen from the front right, whatever stands in the next column hides the back of a place and whatever stands in the next row hides its front, a cabinet with its plant more than a desk:
+       band() is the part of the place (c, r) that stays in view, as a centre line and a depth in metres. */
+    function apron(dept, c, r) { occ[c + ':' + r] = dept; tiles.push({ x: x0 + c * M.mw, z: z0 + r * M.md, w: M.mw, d: r >= rows ? 2.2 : M.md, dept: dept, c: c, r: r, apron: true }); }
+    function band(c, r) {
+      var oz = z0 + r * M.md, k = function (dc, dr) { var key = (c + dc) + ':' + (r + dr); return fixed[key] ? 2 : used[key] ? 1 : 0; }, right = k(1, 0), front = Math.max(k(0, 1), k(1, 1));
+      var za = oz + (right === 2 ? 1.0 : right ? 0.7 : -0.9), zb = oz + (r >= rows ? 1.75 : front === 2 ? 1.0 : front ? 2.0 : 3.2);
+      return { zc: (za + zb) / 2, room: Math.max(0, zb - za) * CELL, open: r < rows && !front };
+    }
+    /* where a department's name goes: the candidates are the free place below its last desk in each of its columns, and the strip along the front edge of the floor below
+       each column it reaches the end of. The one with the most room in view wins (1.2 m is plenty); then a free place with nothing in front of it, then the front strip,
+       then a place hemmed in by desks. On the front strip the colour runs along all of the department's columns and the name sits in the middle of them.
+       A department with no such floor, or less than 0.3 m of it, has no name. */
+    function names() {
+      var by = {}, order = [];
+      tiles.forEach(function (t) { if (!by[t.dept]) { by[t.dept] = { low: {} }; order.push(t.dept); } var b = by[t.dept]; b.low[t.c] = Math.max(b.low[t.c] === undefined ? -1 : b.low[t.c], t.r); });
+      order.forEach(function (d) {
+        var b = by[d], can = [];
+        Object.keys(b.low).forEach(function (key) {
+          var c = +key, r = b.low[c] + 1; if (r < rows && (occ[c + ':' + r] || used[c + ':' + r])) return;
+          var bd = band(c, r); if (bd.room < 0.3) return;
+          can.push({ c: c, r: r, bd: bd, rank: Math.min(1.2, bd.room) * 10 + (bd.open ? 2 : r >= rows ? 1 : 0) });
+        });
+        if (!can.length) return; can.sort(function (a, b2) { return a.c - b2.c; });
+        var top = Math.max.apply(null, can.map(function (x) { return x.rank; })), set = can.filter(function (x) { return x.rank === top; }), pick = set[(set.length - 1) >> 1], ca = pick.c, cb = pick.c;
+        if (pick.r >= rows) {   /* the front strip: as far left and right as the department holds the last row, without a break */
+          while (b.low[ca - 1] === rows - 1) ca--; while (b.low[cb + 1] === rows - 1) cb++;
+          for (var c3 = ca; c3 <= cb; c3++) apron(d, c3, pick.r);
+        } else apron(d, pick.c, pick.r);
+        labels.push({ dept: d, c: pick.c, r: pick.r, x: x0 + ca * M.mw, span: cb - ca + 1, zc: pick.bd.zc, room: pick.bd.room, edge: pick.r >= rows });
+      });
+    }
+    var pinned = 0, extra = [], sol = null, slots = [], groups = [];
+    co.forEach(function (q, k) { var pl = { c: cols - 1, r: k }; if (k < rows && !used[pl.c + ':' + pl.r]) { put(q, pl); pinned++; } else { extra.push(q); seats.push(q); } });
+    if (mode === 0) {
+      Z.order.forEach(function (d) { if (d !== 'co' && Z.by[d].length) groups.push({ dept: d, seats: Z.by[d] }); }); if (extra.length) groups.push({ dept: 'co', seats: extra });
+      [1, 0].some(function (gapCo) {   /* a free place below the CEO Office too, while there is room for it */
+        var clear = {}; slots = [];
+        for (var c2 = 0; c2 < cols; c2++) {
+          var col = []; for (var r2 = c2 === cols - 1 && pinned ? pinned + gapCo : 0; r2 < rows && !used[c2 + ':' + r2]; r2++) col.push({ c: c2, r: r2, end: false });
+          if (col.length) { col[col.length - 1].end = true; clear[c2] = col[col.length - 1].r === rows - 1; slots = slots.concat(col); }
+        }
+        sol = spread(groups, slots, clear); return !!sol;
+      });
+    }
+    if (sol) {
+      var seated = [], pos = 0, maxC = 0;
+      groups.forEach(function (g, gi) {
+        var e = pos + g.seats.length, how = sol.how[gi]; g.first = slots[pos]; g.last = slots[e - 1]; g.how = how;
+        g.seats.forEach(function (q, k) { seated.push({ q: q, s: slots[pos + k], g: gi }); maxC = Math.max(maxC, slots[pos + k].c); });
+        if (how === 'break') { var q2 = e; while (!slots[q2].end) q2++; pos = q2 + 1; } else pos = how === 'gap' ? e + 1 : e;
+      });
+      /* whole columns to spare, every department in columns of its own: the first spare column stays empty in front of the last column (the CEO Office and the cabinets),
+         the others go between the departments, one each, from the left, as far as they go */
+      var lone = groups.every(function (g) { return g.first.r === 0; }) && maxC <= cols - 2, spareCols = lone ? cols - 1 - (maxC + 1) : 0;
+      function shift(gi) { return Math.min(gi, Math.max(0, spareCols - 1)); }
+      if (seated.some(function (a) { return used[(a.s.c + shift(a.g)) + ':' + a.s.r]; })) spareCols = 0;   /* never onto a cabinet */
+      seated.forEach(function (a) { put(a.q, { c: a.s.c + shift(a.g), r: a.s.r }); });
+      names();
+    } else {
+      var free = places.filter(function (pl) { return !used[pl.c + ':' + pl.r]; });
+      seats.forEach(function (q, k) { if (free[k]) put(q, free[k]); });          /* a seat beyond even the tightest floor gets no desk: the rules do not let it come to that */
+    }
     var zones = Z.order.map(function (d) { return { dept: d, seats: Z.by[d] }; });
     /* the CEO office: glass on the ring, a gap for the door on the front; the desk faces the door */
     for (i = 0; i < ceo.w; i++) { blk(ceo.x + i, ceo.z); if (i !== 3 && i !== 4) blk(ceo.x + i, ceo.z + ceo.d - 1); }
@@ -67,7 +152,7 @@
     var tables = [{ x: hud.x + 4, z: hud.z + 3 }]; if (hud.d >= 14) tables.push({ x: hud.x + 4, z: hud.z + hud.d - 5 });
     var spots = [];
     tables.forEach(function (t) { blk(t.x, t.z); blk(t.x, t.z + 1); [[-1, 0], [-1, 1], [1, 0], [1, 1], [0, -1], [0, 2]].forEach(function (o) { spots.push({ x: t.x + o[0], z: t.z + o[1], by: null }); }); });
-    return { gw: gw, gd: gd, blocked: blocked, chair: chair, zones: zones, tiles: tiles, fixtures: fixtures, tables: tables, desks: desks, ceo: ceo, hud: hud, spots: spots, door: x0 + Math.floor(areaW / 2), mode: mode, floor: F, over: Math.max(0, n + 1 - F.cap) };
+    return { gw: gw, gd: gd, blocked: blocked, chair: chair, zones: zones, tiles: tiles, labels: labels, occ: occ, mw: M.mw, spareCols: sol ? spareCols : 0, how: sol ? sol.how : null, fixtures: fixtures, tables: tables, desks: desks, ceo: ceo, hud: hud, spots: spots, door: x0 + Math.floor(areaW / 2), mode: mode, floor: F, over: Math.max(0, n + 1 - F.cap) };
   }
   function wx(c) { return (c + 0.5) * CELL; }
   /* a path along the free cells, four ways only, so people walk the aisles and never cross a desk, a chair or the glass */
@@ -99,8 +184,27 @@
   function geo() {
     if (G.torso) return;
     var pts = []; for (var i = 0; i <= 28; i++) { var u = i / 28, r = 0.4 * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.72)), 0.85) * (1 - 0.5 * u) * 1.18; pts.push(new T.Vector2(Math.max(0, r), 0.1 + 1.02 * (1 - Math.cos(Math.PI * u)) / 2)); }
-    G.torso = new T.LatheGeometry(pts, 22); G.head = new T.SphereGeometry(0.29, 20, 14); G.box = new T.BoxGeometry(1, 1, 1); G.cyl = new T.CylinderGeometry(1, 1, 1, 20);
+    G.torso = new T.LatheGeometry(pts, 22); G.head = new T.SphereGeometry(0.29, 20, 14); G.box = new T.BoxGeometry(1, 1, 1); G.cyl = new T.CylinderGeometry(1, 1, 1, 20); G.plane = new T.PlaneGeometry(1, 1);
   }
+  /* v0.13.3: a department's name, drawn once and painted flat on the floor in the department's colour. Two words go on two lines when that lets them be bigger. */
+  var LBL = {}, PX = 256, FAM = '"Bai Jamjuree", "IBM Plex Sans Thai", system-ui, sans-serif';   /* PX: picture dots to a metre of floor; letters are half a metre at full size */
+  function labelOf(text, color, two) {
+    var key = text + '|' + color + '|' + (two ? 2 : 1); if (key in LBL) return LBL[key];
+    LBL[key] = null;
+    try {
+      var words = String(text).split(' '), lines = [String(text)], cv = document.createElement('canvas'), g = cv.getContext('2d'), FS = 128, font = '700 ' + FS + 'px ' + FAM, LH = FS * 1.04;
+      if (two && words.length < 2) return null;
+      g.font = font;
+      if (two) { var bw = 1e9; for (var k = 1; k < words.length; k++) { var a = words.slice(0, k).join(' '), b = words.slice(k).join(' '), wd = Math.max(g.measureText(a).width, g.measureText(b).width); if (wd < bw) { bw = wd; lines = [a, b]; } } }
+      var W = Math.ceil(Math.max.apply(null, lines.map(function (l) { return g.measureText(l).width; })) + 24), H = Math.ceil(lines.length * LH + 12);
+      cv.width = W; cv.height = H; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.globalAlpha = 0.92;
+      lines.forEach(function (l, i) { g.fillText(l, W / 2, H / 2 + (i - (lines.length - 1) / 2) * LH); });
+      var tex = new T.CanvasTexture(cv); tex.colorSpace = 'srgb'; tex.anisotropy = O.renderer ? Math.min(8, O.renderer.capabilities.getMaxAnisotropy()) : 1;
+      LBL[key] = { tex: tex, mat: new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }), w: W / PX, d: H / PX, lines: lines.length };
+    } catch (e) { LBL[key] = null; }
+    return LBL[key];
+  }
+  function dropLabels() { for (var k in LBL) if (LBL[k]) { LBL[k].tex.dispose(); LBL[k].mat.dispose(); } LBL = {}; }
   function box(parent, w, h, d, x, y, z, m, shadow) { var b = new T.Mesh(G.box, m); b.scale.set(w, h, d); b.position.set(x, y, z); b.castShadow = shadow !== false; b.receiveShadow = true; parent.add(b); return b; }
   function person(hexTorso, hexHead) {
     var g = new T.Group(), t = new T.Mesh(G.torso, mat(hexTorso)), h = new T.Mesh(G.head, mat(hexHead)); h.position.y = 1.38;
@@ -116,9 +220,20 @@
     box(w, dx - 0.75, 1.5, 0.16, (dx - 0.75) / 2, 0.75, 0.08, mat(0xF4F6F5)); box(w, W - dx - 0.75, 1.5, 0.16, dx + 0.75 + (W - dx - 0.75) / 2, 0.75, 0.08, mat(0xF4F6F5));
     box(w, 0.16, 1.5, Dp, 0.08, 0.75, Dp / 2, mat(0xF4F6F5));
     box(w, 0.12, 2.3, 0.2, dx - 0.72, 1.15, 0.1, mat(0x172629)); box(w, 0.12, 2.3, 0.2, dx + 0.72, 1.15, 0.1, mat(0x172629)); box(w, 1.56, 0.12, 0.2, dx, 2.3, 0.1, mat(0x172629));
-    /* a coloured zone and the desks of each department */
+    /* a coloured mat for each department, with a channel of plain floor where it meets another department or open floor (v0.13.3), and its desks */
+    var CHX = P.mw >= 4 ? 0.2 : 0.06, CHZ = 0.08;
     P.tiles.forEach(function (t) {
-      box(w, t.w * CELL, 0.02, t.d * CELL, (t.x + t.w / 2) * CELL - 0.25, 0.012, (t.z + t.d / 2) * CELL - 0.25, mat(tint(hexOf(E.unit(S, t.dept).color), 0.74)), false);
+      var other = function (dc, dr) { return P.occ[(t.c + dc) + ':' + (t.r + dr)] !== t.dept; };
+      var xa = t.x * CELL - 0.25 + (other(-1, 0) ? CHX : 0), xb = (t.x + t.w) * CELL - 0.25 - (other(1, 0) ? CHX : 0), za = t.z * CELL - 0.25 + (other(0, -1) ? CHZ : 0), zb = (t.z + t.d) * CELL - 0.25 - (other(0, 1) ? CHZ : 0);
+      box(w, xb - xa, 0.02, zb - za, (xa + xb) / 2, 0.012, (za + zb) / 2, mat(tint(hexOf(E.unit(S, t.dept).color), 0.74)), false);
+    });
+    /* the name of each department that has clear floor for it: one line or two, whichever comes out bigger in the room there is; a name that would be too small to read is left out */
+    P.labels.forEach(function (L) {
+      var u = E.unit(S, L.dept), wide = L.span * P.mw * CELL - 2 * CHX - 0.1, pick = null;
+      [labelOf(u.en, u.color, false), labelOf(u.en, u.color, true)].forEach(function (lb) { if (!lb) return; var sc = Math.min(1, wide / lb.w, L.room / lb.d); if (!pick || sc > pick.sc * 1.02) pick = { lb: lb, sc: sc }; });
+      L.on = !!pick && pick.sc >= 0.4; if (!L.on) return;
+      var m = new T.Mesh(G.plane, pick.lb.mat); m.rotation.x = -Math.PI / 2; m.scale.set(pick.lb.w * pick.sc, pick.lb.d * pick.sc, 1); m.position.set((L.x + L.span * P.mw / 2) * CELL - 0.25, 0.026, L.zc * CELL); m.renderOrder = 2;
+      L.wx = m.position.x; L.wz = m.position.z; L.size = +(0.5 * pick.sc).toFixed(2); L.lines = pick.lb.lines; w.add(m);
     });
     P.fixtures.forEach(function (f) { var fx = wx(f.x), fz = wx(f.z); box(w, 1.42, 0.8, 0.5, fx, 0.4, fz, mat(0xC9D1D0)); box(w, 0.3, 0.3, 0.3, fx - 0.4, 0.95, fz, mat(0x8A6A4F)); box(w, 0.42, 0.5, 0.42, fx - 0.4, 1.3, fz, mat(0x5E8C5A)); });
     box(w, P.ceo.w * CELL, 0.02, P.ceo.d * CELL, (P.ceo.x + P.ceo.w / 2) * CELL, 0.012, (P.ceo.z + P.ceo.d / 2) * CELL, mat(0xE1E6E5), false);
@@ -295,6 +410,8 @@
       O.scene.add(new T.HemisphereLight(0xffffff, 0xC9D3D2, 1.55));
       var sun = new T.DirectionalLight(0xffffff, 1.9); sun.castShadow = true; sun.shadow.mapSize.set(phone() ? 1024 : 2048, phone() ? 1024 : 2048); sun.shadow.radius = 5; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; O.sun = sun; O.scene.add(sun); O.scene.add(sun.target);
       wire(r.domElement); O.ok = true; O.world = null; O.sig = '';
+      /* the names are drawn with the game's display font: if it arrives after the first picture, they are drawn again */
+      try { if (document.fonts && document.fonts.load) document.fonts.load('700 64px "Bai Jamjuree"').then(function (f) { if (!O.ok || !f || !f.length || !Object.keys(LBL).length) return; dropLabels(); O.sig = ''; if (O.last) O.sync(O.last); }).catch(function () { /* the names keep the font they have */ }); } catch (e2) { /* the names keep the font they have */ }
       return true;
     } catch (e) { O.failed = true; O.err = String(e && e.message || e); document.documentElement.classList.add('no-office12'); return false; }
   }
@@ -304,6 +421,7 @@
   O.sync = function (S) {
     if (!S || !S.order || !S.pos) return;
     if (!O.ok && !make()) return;
+    O.last = S;
     if (O.seed !== S.seed) { O.seed = S.seed; rnd = mulberry(((S.seed | 0) ^ 0x0FF1CE) | 0); O.actors = []; }
     var sg = signature(S); if (sg === O.sig && O.world) return;
     var first = !O.world; O.sig = sg; build(S); sunFor(); resize(); if (first || !O.view) O.fit(); else applyCam();
@@ -312,7 +430,7 @@
     cancelAnimationFrame(O.raf); O.raf = 0; if (!O.ok) return;
     try { O.renderer.dispose(); if (O.renderer.forceContextLoss) O.renderer.forceContextLoss(); } catch (e) { /* gone already */ }
     if (O.host && O.host.parentNode) O.host.parentNode.removeChild(O.host);
-    O.ok = false; O.el = null; O.host = null; O.renderer = null; O.scene = null; O.world = null; O.sig = ''; O.view = null; M = {};
+    dropLabels(); O.ok = false; O.el = null; O.host = null; O.renderer = null; O.scene = null; O.world = null; O.sig = ''; O.view = null; M = {};
   };
   var last = 0, slow = 0, seen = 0;
   function frame(now) {
@@ -330,7 +448,7 @@
   }
   O.start = function () { if (!O.raf) { last = performance.now(); O.raf = requestAnimationFrame(frame); } };
   O.stop = function () { cancelAnimationFrame(O.raf); O.raf = 0; };
-  O.info = function () { var P = O.plan || { desks: [], zones: [] }; return { ok: O.ok, failed: O.failed, canvas: !!document.querySelector('#office12 canvas'), running: !!O.raf, frames: O.frames, cap: O.cap, simMs: Math.round(O.simMs), shadows: O.shadows, desks: P.desks.length, vacant: P.desks.filter(function (d) { return !d.holder; }).length, zones: P.zones.length, floor: P.floor ? P.floor.c + 'x' + P.floor.r : '', grid: P.gw + 'x' + P.gd, mode: P.mode || 0, over: P.over || 0, fixtures: (P.fixtures || []).length, tables: (P.tables || []).length, hover: O.hovPid || null, speed: O.speed || 1, people: O.actors.length, walking: O.actors.filter(function (a) { return a.st === 'walk'; }).length, three: T.REVISION }; };
+  O.info = function () { var P = O.plan || { desks: [], zones: [] }; return { ok: O.ok, failed: O.failed, canvas: !!document.querySelector('#office12 canvas'), running: !!O.raf, frames: O.frames, cap: O.cap, simMs: Math.round(O.simMs), shadows: O.shadows, desks: P.desks.length, vacant: P.desks.filter(function (d) { return !d.holder; }).length, zones: P.zones.length, floor: P.floor ? P.floor.c + 'x' + P.floor.r : '', grid: P.gw + 'x' + P.gd, mode: P.mode || 0, over: P.over || 0, fixtures: (P.fixtures || []).length, names: (P.labels || []).filter(function (l) { return l.on; }).map(function (l) { return l.dept; }), nameSize: (P.labels || []).filter(function (l) { return l.on; }).map(function (l) { return l.size; }), how: P.how || null, spareCols: P.spareCols || 0, tables: (P.tables || []).length, hover: O.hovPid || null, speed: O.speed || 1, people: O.actors.length, walking: O.actors.filter(function (a) { return a.st === 'walk'; }).length, three: T.REVISION }; };
 })();
 /* for the tests and the hand-over screenshots: where a person is on the screen */
 (function () {
@@ -340,5 +458,10 @@
     var a = O.actors.filter(function (x) { return x.id === pid; })[0]; if (!a || !O.ok) return null;
     var v = new T.Vector3(a.g.position.x, a.g.position.y + 0.75, a.g.position.z).project(O.camera), r = O.el.getBoundingClientRect();
     return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, st: a.st };
+  };
+  O.nameAt = function (dept) {
+    var L = ((O.plan && O.plan.labels) || []).filter(function (l) { return l.dept === dept; })[0]; if (!L || !O.ok || L.wx === undefined) return null;
+    var v = new T.Vector3(L.wx, 0.03, L.wz).project(O.camera), r = O.el.getBoundingClientRect();
+    return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
   };
 })();
