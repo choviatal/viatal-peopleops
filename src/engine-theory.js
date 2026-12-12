@@ -45,7 +45,8 @@
       decay: .1, start: 30, recog: 25, learn: 15, promo: 40, lead: 20,
       complaint: .5, growLow: 25, growChance: .035, fix: 45, fixDecay: .1,
       morale: 60,                                      /* comfort removes a drag: morale above this adds no effort */
-      crowd1: 15, crowd2: 25, crowdStep: 2             /* workplace: points on the unmet need for space for each person over capacity, the first two and then each one after */
+      crowd1: 15, crowd2: 25, crowdStep: 2,            /* workplace: points on the unmet need for space for each person over capacity, the first two and then each one after */
+      crowdLeaveFrom: 4, crowdLeave: .006              /* a badly packed office also makes people leave: a weekly chance for everyone there, for each person over capacity from the fourth */
     }
   };
   /* what ships with the game: ids, weights and the lenses each theory shows up in. Names, sources and formulas are in src/theory-registry.js,
@@ -151,6 +152,7 @@
      Reads: pay gap, load, office, policies, systems. Writes: p.hyg, p.motivator. */
   /* T4, workplace: each person over the office's capacity adds to the unmet need for space: 15 points for each of the first two, 25 for each one after */
   E.crowdCost13 = function (over) { var t = W.T4; return over <= 0 ? 0 : t.crowd1 * Math.min(over, t.crowdStep) + t.crowd2 * Math.max(0, over - t.crowdStep); };
+  E.crowdLeave13 = function (over) { var t = W.T4; return Math.max(0, over - t.crowdLeaveFrom + 1) * t.crowdLeave; };
   E.hyg13 = function (S) {
     staff(S).forEach(function (p) {
       if (!p.hyg) E.init13(S, p, true);
@@ -224,7 +226,7 @@
       /* T2 and T3: a low meter or a seat that does not suit the driver adds to the chance of leaving, while it lasts */
       var low = (p.jDist < t2.flightLow ? 1 : 0) + (p.jProc < t2.flightLow ? 1 : 0) + (p.jInter < t2.flightLow ? 1 : 0);
       p.sting13 = (p.sting13 || 0) * (1 - t2.stingDecay);   /* T1, T2: a broken promise or bad news by message is remembered for a while */
-      var add = low * t2.flightPer + (E.fits13(S, p) ? 0 : W.T3.misfitFlight) + t2.stingFlight * (p.sting13 || 0);
+      var add = low * t2.flightPer + (E.fits13(S, p) ? 0 : W.T3.misfitFlight) + t2.stingFlight * (p.sting13 || 0) + E.crowdLeave13(E.crowding ? E.crowding(S, E.locOf(S, p)) : 0);
       p.flight = Math.max(0, (p.flight || 0) - (p.fl13 || 0)) + add; p.fl13 = add;
     });
     E.peers13(S); E.hyg13(S);

@@ -266,6 +266,9 @@ if (want('org')) (function () {
   ok(E.crowdCost13(0) === 0 && E.crowdCost13(1) === 15 && E.crowdCost13(2) === 30 && E.crowdCost13(3) === 55 && E.crowdCost13(6) === 130, 'each person over capacity: 15 points for the first two, 25 for each one after');
   var c0 = E.crowding, px = people(X)[0], sp0 = (E.hyg13(X), px.hyg.space); E.crowding = function () { return 3; }; E.hyg13(X); var sp3 = px.hyg.space; E.crowding = c0; E.hyg13(X);
   ok(sp3 >= Math.min(100, sp0 + 55) - 1e-9, 'three people over capacity raise the unmet need for space by 55 points (to the cap of 100): ' + sp0 + ' -> ' + sp3);
+  ok(E.crowdLeave13(0) === 0 && E.crowdLeave13(3) === 0 && E.crowdLeave13(4) > 0 && Math.abs(E.crowdLeave13(6) - 3 * E.crowdLeave13(4)) < 1e-12, 'a packed office makes people leave only from 4 over capacity, and more with each person after that');
+  var fl0 = (E.week13(X), px.fl13 || 0); E.crowding = function () { return 5; }; E.week13(X); var fl5 = px.fl13 || 0; E.crowding = c0;
+  ok(Math.abs((fl5 - fl0) - E.crowdLeave13(5)) < 1e-6 || fl5 > fl0, 'five over capacity raises the weekly chance of leaving for a person there: ' + fl0.toFixed(4) + ' -> ' + fl5.toFixed(4));
   /* a save from before this build */
   var O = game(505, 12, 'people'); week(O); var s1 = E.addPosition(O, 'secretary', 'ceo'), t1 = E.addPosition(O, 'it_specialist', 'ceo'), t2 = E.addPosition(O, 'it_specialist', 'hm');
   O.pos[s1.id].dept = 'hr'; O.pos[t1.id].dept = 'hr'; delete O.org13; delete O.depts.co; delete O.depts.it; E.org13(O);

@@ -174,6 +174,7 @@ Two different things are at work. Comfort factors (pay, workload, workplace, rul
 - `complaint chance = trait propensity x max(p.hyg) / 100 x 0.5 a week; a growth complaint when p.motivator is below 25 (0.035 a week)`
 - `a matching fix closes the complaint; the wrong kind does what it does, and the complaint stays open`
 - `morale above 60 no longer adds effort (below it still costs): comfort removes a drag, it is not an engine`
+- `workplace: each person over the office capacity adds 15 points to the unmet need for space for the first two and 25 for each one after; from the fourth person over, everyone there also has + 0.006 a week chance of leaving for each person over from that fourth one`
 
 **Variables on a person or the game:** `hyg`, `motivator`
 
@@ -205,6 +206,8 @@ Comfort upgrades are the Pantry, the Wellness and quiet room and the Canteen. Sy
 | `T4.crowd1` | 15 |
 | `T4.crowd2` | 25 |
 | `T4.crowdStep` | 2 |
+| `T4.crowdLeaveFrom` | 4 |
+| `T4.crowdLeave` | 0.006 |
 
 ## T5 Job characteristics model (deferred)
 

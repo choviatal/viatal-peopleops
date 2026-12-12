@@ -53,7 +53,8 @@ module.exports = {
       'p.motivator: 0 to 100, raised by recognition (25), learning (15), a promotion (40), a piece of work to lead (20); decays 10% a week',
       'complaint chance = trait propensity x max(p.hyg) / 100 x 0.5 a week; a growth complaint when p.motivator is below 25 (0.035 a week)',
       'a matching fix closes the complaint; the wrong kind does what it does, and the complaint stays open',
-      'morale above 60 no longer adds effort (below it still costs): comfort removes a drag, it is not an engine'
+      'morale above 60 no longer adds effort (below it still costs): comfort removes a drag, it is not an engine',
+      'workplace: each person over the office capacity adds 15 points to the unmet need for space for the first two and 25 for each one after; from the fourth person over, everyone there also has + 0.006 a week chance of leaving for each person over from that fourth one'
     ],
     variables: ['hyg', 'motivator'], code: ['E.hyg13', 'E.motivate13', 'E.answer13', 'E.people13Week'],
     facts: ['Lens 3: answers to a complaint that matched what the complaint was about', 'Lens 5: money spent on comfort, with the share of tasks landed before and after'],

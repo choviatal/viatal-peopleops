@@ -224,3 +224,18 @@ Older bots, 30 seeds: nothing 0, autopilot 6, casual 23, sensible 30, builder 30
 
 Tests (final pass, 12 Dec): offline md5 unchanged; ACTIONS OK; THEORY OK 424 checks (new blocks: org, promise); API OK 105; ONLINE ERRORS 0; Build 8 suite 229 of 229; Build 9 screens 182 of 182, twice (desktop and phone, with the office floor checks and pictures of every floor full and over capacity).
 Test expectations changed: test/build9.py 1:1 checks rewritten for the new window; test/theory.js names the top target Extreme; the Build 8 dashboard grid class is g4t.
+
+## v0.13.2: a packed office also makes people leave (12 Dec 2026, Cho's point 16: "yes", "a small rise from 4 over")
+
+Rule: from the fourth person over an office's capacity, everyone working there has an extra weekly chance of leaving: 0.006 for the fourth person over, and 0.006 more for each person after that (5 over = 0.012, 6 over = 0.018). 0 to 3 over: no change to leaving at all. Weights `E.W13.T4.crowdLeaveFrom = 4`, `crowdLeave = .006`; function `E.crowdLeave13(over)`; added to the weekly chance of leaving in `src/engine-theory.js`.
+Ruling: the first value tried (0.003) moved resignations from 3.6 to 3.9 at 4 over, which a player would not notice against the normal spread; 0.006 gives a visible but small step at 4 and a clear one at 6. Cost if wrong: one number to change.
+
+Measured (sensible bot, 20 seeds, 1-year game, crowding forced to the number in the first column all year):
+| Over capacity | Resignations a game, before | Resignations a game, now | Survived, before | Survived, now | Tasks landed, now |
+| 0 | 3.6 | 3.6 | 20 of 20 | 20 of 20 | 2,733 |
+| 2 | 3.9 | 3.9 | 20 of 20 | 20 of 20 | 2,670 |
+| 4 | 3.2 | 4.5 | 17 of 20 | 16 of 20 | 2,429 |
+| 6 | 3.0 | 6.0 | 14 of 20 | 10 of 20 | 1,891 |
+Side effect: a company held at 6 over all year now survives 10 of 20 games (14 before), because the people who leave also take their work with them.
+
+Tests on the final code (12 Dec): offline md5 unchanged; ACTIONS OK; older bots nothing 0, autopilot 6, casual 23, sensible 30, builder 30 of 30 (unchanged); FLOOR OK 146 of 146 and 10 of 10; THEORY OK 426 checks (2 new in the org block); API OK 105; ONLINE ERRORS 0; Build 9 screens 182 of 182 (once). The Build 8 office suite was not run again: the change touches rules only, no screen.
