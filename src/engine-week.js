@@ -412,7 +412,7 @@
         if (rq) { dropBacklog(S, rq); p.trustCeo = clamp(p.trustCeo + 4, 0, 100); msg += ' Their request is answered.'; }
         if (wm) { msg += ' ' + wm.name + ' sat in, so ' + p.name.split(' ')[0] + ' kept it safe.'; p.trustMgr = clamp(p.trustMgr + 1.5, 0, 100); }
         else { var su = skipUpset(S, p); if (su) msg += ' ' + su; }
-        log(S, 'people', msg); if (!wm || rnd(S) < .3) E.talk(S, { p: p, via: 'your 1:1 with ' + p.name }); if (!wm || rnd(S) < .5 || (b.topic && /13$/.test(b.topic.k))) E.oneTopic(S, p, b.topic); break;
+        log(S, 'people', msg); if (!wm || rnd(S) < .3) E.talk(S, { p: p, via: 'your 1:1 with ' + p.name }); if (!wm || rnd(S) < .5 || (b.topic && (/13$/.test(b.topic.k) || b.topic.pr))) E.oneTopic(S, p, b.topic); break;
       case 'walk':
         if (b.dept === 'all') {   /* v0.9: a small office is one room: one walk sees every team at head office */
           var hqd = E.hqTeams(S), mw = [];
@@ -809,7 +809,7 @@
 
     /* 6. people react */
     var bureauAt = {}, crowdAt = {};
-    E.locIds(S).forEach(function (l) { bureauAt[l] = Math.max(0, E.policyCount(S, l) - D.FREE_POLICIES); crowdAt[l] = Math.min(3, E.crowding(S, l)); });
+    E.locIds(S).forEach(function (l) { bureauAt[l] = Math.max(0, E.policyCount(S, l) - D.FREE_POLICIES); crowdAt[l] = Math.min(6, E.crowding(S, l)); });   /* v0.13.1: counts up to 6 over, not 3 */
     var notices = 0, visited = S.branch && S.week - (S.branch.lastVisit || -9) <= (S.branch.far ? 3 : 4);
     ppl.forEach(function (p) {
       var m = mgrOf(S, p), direct = E.isMe(S, m), meff = direct ? E.ceoEff(S) : E.mgrEff(S, m), L = p.wk.load;
@@ -1019,7 +1019,7 @@
     var open = E.candSeats(S, c), q = S.pos[posId && open.indexOf(posId) >= 0 ? posId : open[0]]; if (!q || q.holder) return { err: 'Seat is no longer vacant' };
     if (!c.interviewed) return { err: 'Interview ' + c.person.name + ' first. Book the interview on your calendar.' };
     var hl = locOfUnit(S, q.dept);
-    if (E.headAt(S, hl) >= E.officeCap(S, hl) + 2) return { err: E.locName(S, hl) + ' is full (' + E.headAt(S, hl) + ' people, room for ' + E.officeCap(S, hl) + '). Move to a bigger office in Company Hub first.' };
+    if (E.headAt(S, hl) >= (E.deskLimit13 ? E.deskLimit13(S, hl) : E.officeCap(S, hl) + 2)) return { err: E.locName(S, hl) + ' is full (' + E.headAt(S, hl) + ' people, room for ' + E.officeCap(S, hl) + '). Move to a bigger office in Company Hub first.' };
     var fee = E.hireFee(S, c); S.cash -= fee; S.wkAcc.oneoff = (S.wkAcc.oneoff || 0) + fee;
     var p = c.person; p.salary = c.ask; p.tenure = 0; p.ramp = 4; p.hiredHere = true; p.k = .45;
     S.people[p.id] = p; S.usedNames[p.name] = 1; E.seat(S, p, q.id);

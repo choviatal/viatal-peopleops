@@ -301,6 +301,7 @@
     var team = tp.team.length ? '<h4>In their team</h4><div class="rows">' + tp.team.map(function (x) { return trow(x, x.tone === 'bad' ? 'warn' : 'people'); }).join('') + '</div>' : '';
     var evs = tp.events.length ? '<h4>A recent event</h4><div class="rows">' + tp.events.map(function (x) { return trow(x, 'flag'); }).join('') + '</div>' : '';
     var grow = '<button class="row' + (on('grow', 'grow') ? ' sel' : '') + '" data-act="pickTopic" data-k="grow" data-v="grow" data-label="Develop yourself"><span class="f-ic">' + ico(IC.review, 15) + '</span><span class="row-m"><b>Develop yourself</b><small>Ask them to take their own growth in hand. They may, or may not.</small></span></button>';
+    if (U.one13) return U.one13(S, P, p, tp, often);   /* v0.13.1: the 1:1 window is laid out in ui-people13.js */
     return often + '<h4>Talk about</h4><div class="rows"><button class="row' + (!cur ? ' sel' : '') + '" data-act="pickTopic" data-k=""><span class="f-ic">' + ico(IC.one, 15) + '</span><span class="row-m"><b>Nothing special</b><small>Trust, and you learn who they are</small></span></button>' + grow + '</div>' + (U.topics13 ? U.topics13(S, P, p) : '') + dash + own + team + evs;
   }
   function detailCore(S, P) {
@@ -418,7 +419,7 @@
       grid += '<span class="th-t">' + D.SLOTS[s] + '</span>';
       for (var d = 0; d < 5; d++) {
         var i = d * 4 + s, b = S.cal[i], ds = E.describeBlock(S, b), past = i < min, hd = E.headOf(S, i), hb = S.cal[hd], lock = past || (b && b.t === 'event'), cont = b && b.t === 'cont';
-        var cls = 'blk ' + ds.type + (past ? ' past' : '') + (cont ? ' cont' : '') + (b && !cont && E.spanOf(b) === 2 ? ' dbl' : ''), label = esc(ds.label), sub = esc(b ? ds.sub : (past ? '' : '+ add')), dis = lock, bi = b && !cont ? (U.blockIc ? U.blockIc(b) : D.BLOCK_IC[b.t]) : null;
+        var cls = 'blk ' + ds.type + (past ? ' past' : '') + (cont ? ' cont' : '') + (b && !cont && E.spanOf(b) === 2 ? ' dbl' : '') + (String(ds.label).length > 34 ? ' t-xl' : String(ds.label).length > 22 ? ' t-l' : ''), label = esc(ds.label), sub = esc(b ? ds.sub : (past ? '' : '+ add')), dis = lock, bi = b && !cont ? (U.blockIc ? U.blockIc(b) : D.BLOCK_IC[b.t]) : null;
         if (P) {
           var st = map[i]; dis = false;
           if (moving && hd === P.from) { cls += ' pl-src'; sub = 'Moving this'; dis = true; }

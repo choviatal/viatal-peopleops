@@ -34,7 +34,7 @@
   E.DEC9.promiseDone13 = ['fair', 'Kept a promise'];
 
   /* ---------- T1: a target and a promise, both set in a 1:1 ---------- */
-  E.TARGET13 = { steady: 'Steady', stretch: 'Stretch', hard: 'Hard' };
+  E.TARGET13 = { steady: 'Steady', stretch: 'Stretch', extreme: 'Extreme' };
   E.setTarget13 = function (S, pid, level) {
     var p = S.people[pid]; if (!p || !working(p) || E.isMe(S, p) || !E.TARGET13[level]) return { err: 'Not available' };
     T(S); var n0 = S.nJ || 0, fit = E.skillFit13(S, p), above = level !== 'steady' && fit < .9 ? 1 : 0;
@@ -43,23 +43,62 @@
     E.jot(S, 'People', 'Set a ' + E.TARGET13[level].toLowerCase() + ' target for ' + p.name + ' in a 1:1');
     tag(S, n0, { k: 'target', pid: pid, level: level, above: above });
     ev(S, { k: 'target', pid: pid, level: level, above: above });
-    if (level !== 'steady') E.reward13(S, p, 'ach', level === 'hard' ? .3 : .15);
+    if (level !== 'steady') E.reward13(S, p, 'ach', level === 'extreme' ? .3 : .15);
     E.eff13(S, p); return { ok: true };
   };
-  E.PROMISE13 = { raise: 'a pay review', promo: 'a promotion review', train: 'training', dayoff: 'a day off' };
-  E.promise13 = function (S, pid, what, due) {
+  /* v0.13.1: a promise is made about something specific, as a tick box on a 1:1 topic. What can carry one, and what keeps it:
+       fix       a problem about them or their team (a line in the log)      kept when that line is put right
+       ask       their open complaint                                        kept when it gets the matching answer
+       dayoff    their request for a day off                                 kept when the day off is given
+       raise     their pay, when below market, or their ask for more         kept by a raise, or a no with the reason
+       train     a skill below what their seat needs, or their ask           kept by a coaching block or a course
+       load      their workload, when over full hours                        kept when they are at or under full hours in the due week
+       teamload  the team's workload (dashboard)                             kept when fewer people in the team are overloaded in the due week
+       vacancy   an open seat in the team (dashboard)                        kept when a seat is filled
+     Anything else has no tick box: a promise the player cannot keep to one person is not offered. */
+  E.PROMISE13 = { raise: 'a pay review', promo: 'a promotion review', train: 'training', dayoff: 'a day off', load: 'a lighter workload', teamload: 'a lighter load for the team', vacancy: 'to fill the open seat', fix: 'to put it right', ask: 'to deal with their complaint' };
+  function teamIds(S, p) { var t = E.teamOf ? E.teamOf(S, p) : {}, out = Object.keys(t || {}); if (out.indexOf(p.id) < 0) out.push(p.id); return out; }
+  function overIn(S, p) { return teamIds(S, p).filter(function (id) { var x = S.people[id]; return x && working(x) && E.loadOf(S, x) > 1.02; }).length; }
+  function vacIn(S, p) { var q = E.posOf(S, p), d = q ? q.dept : p.dept; return S.order.filter(function (id) { var x = S.pos[id]; return id !== 'ceo' && x && x.dept === d && !x.holder; }).length; }
+  function seenLoad(S, p) { return E.loadKnown && E.loadKnown(S, p) ? (p.loadSeen != null ? p.loadSeen : E.loadOf(S, p)) : null; }
+  /* what this person needs right now that the player can already see: each is a row in the 1:1 window with a promise tick box */
+  E.promiseOffers13 = function (S, p) {
+    var out = { log: {}, asks: [], stats: [], dash: {} }; if (!p || E.isMe(S, p)) return out;
+    var open = {}; (p.promises || []).forEach(function (x) { if (x.state === 'open') open[x.what + ':' + (x.ref == null ? '' : x.ref)] = 1; });
+    function free(what, ref) { return !open[what + ':' + (ref == null ? '' : ref)]; }
+    (S.feed || []).forEach(function (e) { if (S.week - e.w <= 3 && e.t === 'bad' && !e.fixed && free('fix', e.n)) out.log[e.n] = { what: 'fix', ref: e.n, say: 'Promise to put this right' }; });
+    (S.backlog || []).forEach(function (x) {
+      if (x.pid !== p.id) return;
+      if (x.kind === 'complain13' && free('ask', x.id)) out.asks.push({ id: x.id, what: 'ask', ref: x.id, label: E.backlogTitle(S, x), say: 'Promise to deal with it' });
+      else if (x.kind === 'dayoff13' && free('dayoff')) out.asks.push({ id: x.id, what: 'dayoff', ref: null, label: E.backlogTitle(S, x), say: 'Promise the day off' });
+      else if (x.kind === 'pay' && free('raise')) out.asks.push({ id: x.id, what: 'raise', ref: null, label: E.backlogTitle(S, x), say: 'Promise a pay review' });
+      else if (x.kind === 'train' && free('train')) out.asks.push({ id: x.id, what: 'train', ref: null, label: E.backlogTitle(S, x), say: 'Promise the training' });
+    });
+    var L = seenLoad(S, p), q = E.posOf(S, p), gap = E.payGap(S, p);
+    if (L != null && L > 1.02 && free('load')) out.stats.push({ v: 'load', what: 'load', label: 'Workload: over their full hours', say: 'Promise to bring it down' });
+    if (gap < -.05 && free('raise') && !out.asks.some(function (a) { return a.what === 'raise'; })) out.stats.push({ v: 'pay', what: 'raise', label: 'Pay: below the market for the job', say: 'Promise a pay review' });
+    if (q && E.knows(S, p) && free('train') && !out.asks.some(function (a) { return a.what === 'train'; })) { var low = q.tasks.filter(function (t) { return E.sk(p, t.skill) < t.req; })[0]; if (low) out.stats.push({ v: 'skill', what: 'train', label: 'Skills: ' + D.SKILL[low.skill].en + ' is below what the seat needs', say: 'Promise training' }); }
+    if (overIn(S, p) > 0 && free('teamload')) out.dash.workload = { what: 'teamload', say: 'Promise to bring the team\'s load down' };
+    if (vacIn(S, p) > 0 && free('vacancy')) out.dash.vacancies = { what: 'vacancy', say: 'Promise to fill the open seat' };
+    return out;
+  };
+  E.promise13 = function (S, pid, what, due, extra) {
     var p = S.people[pid]; if (!p || !working(p) || E.isMe(S, p) || !E.PROMISE13[what]) return { err: 'Not available' };
-    T(S); due = Math.max(S.week + 1, Math.min(S.week + 4, due || S.week + 3));
-    if ((p.promises || []).some(function (x) { return x.state === 'open' && x.what === what; })) return { err: 'You already promised ' + first(p.name) + ' ' + E.PROMISE13[what] };
-    var n0 = S.nJ || 0; p.promises.push({ what: what, madeWeek: S.week, dueWeek: due, state: 'open' });
+    T(S); extra = extra || {}; due = Math.max(S.week + 1, Math.min(S.week + 4, due || S.week + 3));
+    var ref = extra.ref == null ? null : extra.ref;
+    if ((p.promises || []).some(function (x) { return x.state === 'open' && x.what === what && (x.ref == null ? null : x.ref) === ref; })) return { err: 'You already promised ' + first(p.name) + ' ' + E.PROMISE13[what] };
+    var n0 = S.nJ || 0, pr = { what: what, madeWeek: S.week, dueWeek: due, state: 'open' };
+    if (ref != null) pr.ref = ref;
+    if (what === 'teamload') pr.n0 = overIn(S, p); if (what === 'vacancy') pr.n0 = vacIn(S, p);
+    p.promises.push(pr);
     log(S, 'people', 'You promise ' + p.name + ' ' + E.PROMISE13[what] + ' by week ' + due + '.', { ic: 'promise13', pid: p.id });
     E.jot(S, 'People', 'Promised ' + p.name + ' ' + E.PROMISE13[what] + ' by week ' + due);
     tag(S, n0, { k: 'promise', pid: pid, what: what, due: due });
     ev(S, { k: 'promise', pid: pid, what: what, due: due });
     return { ok: true };
   };
-  function settle(S, p, what, kept, how) {
-    var pr = (p.promises || []).filter(function (x) { return x.state === 'open' && x.what === what; })[0]; if (!pr) return false;
+  function settle(S, p, what, kept, how, ref) {
+    var pr = (p.promises || []).filter(function (x) { return x.state === 'open' && x.what === what && (ref == null || x.ref === ref); })[0]; if (!pr) return false;
     var Tt = T(S); pr.state = kept ? 'kept' : 'broken'; pr.doneWeek = S.week; if (how) pr.how = how;
     if (kept) { Tt.pk++; E.meter13(S, p, 'jInter', W.T2.promiseKept); log(S, 'good', how === 'no' ? 'You told ' + p.name + ' the answer on ' + E.PROMISE13[what] + ' is no, and why. The promise is kept.' : 'Promise kept: ' + p.name + ' got ' + E.PROMISE13[what] + '.', { ic: 'promise13', pid: p.id }); }
     else { Tt.pb++; E.meter13(S, p, 'jInter', W.T2.promiseBroken); bump(p, 'morale', -5); p.sting13 = Math.min(W.T2.stingMax, (p.sting13 || 0) + W.T2.stingBroken); log(S, 'bad', 'Promise broken: ' + p.name + ' was promised ' + E.PROMISE13[what] + ' by week ' + pr.dueWeek + '.', { ic: 'promise13', pid: p.id }); }
@@ -338,7 +377,7 @@
     if (fix === 'lead') { E.motivate13(S, p, t4.lead); E.reward13(S, p, 'pow', .4); }
     if (fix === 'listen') E.meter13(S, p, 'jInter', 1);
     x.tries++; x.tried = x.tried || {}; x.tried[fix] = 1;
-    if (match) { drop(S, x); bump(p, 'morale', 4); E.meter13(S, p, 'jInter', 2); log(S, 'good', 'You answer ' + p.name + ': ' + F.en.toLowerCase() + '. That was what it was about.', { ic: 'complain13', pid: p.id }); }
+    if (match) { drop(S, x); settle(S, p, 'ask', true, null, x.id); bump(p, 'morale', 4); E.meter13(S, p, 'jInter', 2); log(S, 'good', 'You answer ' + p.name + ': ' + F.en.toLowerCase() + '. That was what it was about.', { ic: 'complain13', pid: p.id }); }
     else { bump(p, 'morale', -1); log(S, 'info', 'You answer ' + p.name + ': ' + F.en.toLowerCase() + '. They thank you, but it is still on their mind.', { ic: 'complain13', pid: p.id }); }
     E.jot(S, 'People', 'Answered ' + p.name + ' (' + (E.COMPLAINT13[x.c] || [''])[(x.v || 0) % (E.COMPLAINT13[x.c] || ['']).length] + '): ' + F.en.toLowerCase());
     tag(S, n0, { k: 'answer', pid: p.id, fix: fix, match: match ? 1 : 0, cost: F.cost });
@@ -351,7 +390,7 @@
     var x = item(S, id); if (!x || x.kind !== 'dayoff13' || ['give', 'later', 'no'].indexOf(ans) < 0) return { err: 'Not available' };
     var p = S.people[x.pid], why = E.reasonOn13(S, id), n0 = S.nJ || 0; drop(S, x); if (!p || !working(p)) return { err: 'No longer here' };
     var c = E.case13(S, 'dayoff', ans === 'no' ? 'no' : 'yes', p.id, why);
-    if (ans === 'give') { dayOff(S, p); log(S, 'people', 'You give ' + p.name + ' the day off next week.', { ic: 'leave', pid: p.id }); }
+    if (ans === 'give') { dayOff(S, p); settle(S, p, 'dayoff', true); log(S, 'people', 'You give ' + p.name + ' the day off next week.', { ic: 'leave', pid: p.id }); }
     else if (ans === 'later') { p.promises.push({ what: 'dayoff', madeWeek: S.week, dueWeek: S.week + 3, state: 'open' }); ev(S, { k: 'promise', pid: p.id, what: 'dayoff', due: S.week + 3 }); log(S, 'people', 'Not next week: you promise ' + p.name + ' a day off by week ' + (S.week + 3) + '.', { ic: 'promise13', pid: p.id }); }
     else { bump(p, 'morale', why ? -1 : -3); if (!why) E.meter13(S, p, 'jInter', W.T2.handedDown); log(S, 'people', 'You turn down ' + p.name + '\'s day off' + (why ? ', and say why.' : '.'), { ic: 'leave', pid: p.id }); }
     E.jot(S, 'People', p.name + ' asked for a day off: ' + (ans === 'give' ? 'given' : ans === 'later' ? 'promised for later' : why ? 'turned down, with the reason' : 'turned down'));
@@ -375,16 +414,15 @@
   function maybeHint(S, p, chance) { if (p && working(p) && !p.motiveSeen && rnd(S) < chance) E.hint13(S, p, null); }
   var oneTopic0 = E.oneTopic;
   E.oneTopic = function (S, p, topic) {
-    if (topic && topic.k === 'target13') return E.setTarget13(S, p.id, topic.v);
-    if (topic && topic.k === 'promise13') { var pv = String(topic.v).split(':'); return E.promise13(S, p.id, pv[0], S.week + (+pv[1] || 3)); }
-    return oneTopic0.apply(this, arguments);
-  };
-  var topicsFor0 = E.topicsFor;
-  E.topicsFor = function (S, p) {
-    var out = topicsFor0.apply(this, arguments);
-    out.plan13 = Object.keys(E.TARGET13).map(function (k) { return { k: 'target13', v: k, label: E.TARGET13[k] + ' target', on: p.target === k }; });
-    out.promise13 = Object.keys(E.PROMISE13).map(function (k) { return { k: 'promise13', v: k, due: 3, label: 'Promise ' + E.PROMISE13[k] }; });
-    return out;
+    if (!topic) return oneTopic0.apply(this, arguments);
+    var r;
+    if (topic.k === 'target13') r = E.setTarget13(S, p.id, topic.v === 'hard' ? 'extreme' : topic.v);
+    else if (topic.k === 'promise13') { var pv = String(topic.v).split(':'); r = E.promise13(S, p.id, pv[0], S.week + (+pv[1] || 3)); }      /* a 1:1 saved by the first v0.13 preview */
+    else if (topic.k === 'ask13' || topic.k === 'stat13') { if (working(p)) { E.meter13(S, p, 'jInter', 1); log(S, 'people', 'You talk with ' + p.name + ' about ' + (topic.k === 'ask13' ? 'what they asked for' : topic.v === 'load' ? 'their workload' : topic.v === 'pay' ? 'their pay' : 'what the job asks of them') + '.', { ic: 'one', pid: p.id }); } }
+    else r = oneTopic0.apply(this, arguments);
+    /* the tick box: a promise about the very thing that was talked about */
+    if (topic.pr && E.PROMISE13[topic.pr.what] && working(p)) E.promise13(S, p.id, topic.pr.what, S.week + (+topic.pr.due || 3), { ref: topic.pr.ref });
+    return r;
   };
 
   /* ---------- the weekly pass, called from the theory tick before the week closes ---------- */
@@ -395,7 +433,7 @@
       if (!b || b.t === 'cont') return; var p = b.pid ? S.people[b.pid] : null;
       if (b.t === 'one' && p) { E.reward13(S, p, 'aff', .35); maybeHint(S, p, hint.one); }
       else if (b.t === 'coffee') (b.pids || []).forEach(function (id) { var x = S.people[id]; if (x) { E.reward13(S, x, 'aff', .35); maybeHint(S, x, hint.coffee); } });
-      else if (b.t === 'coach' && p) { p.coachW13 = wk; E.reward13(S, p, 'ach', .3); E.motivate13(S, p, t4.learn); maybeHint(S, p, hint.coach); ev(S, { k: 'coach', pid: p.id, below: p.target !== 'steady' && E.skillFit13(S, p) < .9 ? 1 : 0 }); }
+      else if (b.t === 'coach' && p) { settle(S, p, 'train', true); p.coachW13 = wk; E.reward13(S, p, 'ach', .3); E.motivate13(S, p, t4.learn); maybeHint(S, p, hint.coach); ev(S, { k: 'coach', pid: p.id, below: p.target !== 'steady' && E.skillFit13(S, p) < .9 ? 1 : 0 }); }
       else if (b.t === 'recog' && p) recognised(S, p);
       else if (b.t === 'promo' && p) settle(S, p, 'promo', true);
       else if (b.t === 'walk') staff(S).forEach(function (x) { if (working(x) && (b.dept === 'all' || deptOf(S, x) === b.dept)) { E.reward13(S, x, 'aff', .15); maybeHint(S, x, hint.walk); } });
@@ -405,7 +443,14 @@
     staff(S).forEach(function (m) { var q = E.posOf(S, m); if (!q || !q.isMgr || !working(m) || rnd(S) >= hint.meet * clamp(E.mgrEff(S, m) + .4, .4, 1.2)) return;
       var team = staff(S).filter(function (x) { return working(x) && !x.motiveSeen && E.mgrOf(S, x) && E.mgrOf(S, x).id === m.id; }); if (team.length) E.hint13(S, team[Math.floor(rnd(S) * team.length)], m); });
     /* promises that fall due */
-    staff(S).forEach(function (p) { (p.promises || []).forEach(function (pr) { if (pr.state === 'open' && pr.dueWeek <= wk) settle(S, p, pr.what, false); }); });
+    staff(S).forEach(function (p) { (p.promises || []).forEach(function (pr) {
+      if (pr.state !== 'open') return; var due = pr.dueWeek <= wk, okNow = null;
+      if (pr.what === 'fix') { var fe = E.entry ? E.entry(S, pr.ref) : null; if (fe && fe.fixed) okNow = true; }
+      else if (pr.what === 'vacancy') { if (vacIn(S, p) < pr.n0) okNow = true; }
+      else if (pr.what === 'load' && due) okNow = working(p) ? E.loadOf(S, p) <= 1.02 : true;
+      else if (pr.what === 'teamload' && due) okNow = overIn(S, p) < pr.n0;
+      if (okNow) settle(S, p, pr.what, true, null, pr.ref == null ? null : pr.ref); else if (due) settle(S, p, pr.what, false, null, pr.ref == null ? null : pr.ref);
+    }); });
     /* requests of mine that nobody answered */
     (S.backlog || []).slice().forEach(function (x) {
       if (x.due13 == null || x.due13 > wk) return; var p = S.people[x.pid];

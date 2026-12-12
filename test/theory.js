@@ -82,7 +82,7 @@ if (want('engine')) (function () {
   ps.forEach(function (x) { ok(Math.abs(x.trustCeo - (W.T2.wDist * x.jDist + W.T2.wProc * x.jProc + W.T2.wInter * x.jInter)) < 1e-6, 'trust in the top seat is the blend of the three meters: ' + x.name); });
   ps.forEach(function (x) { var e = E.effortMult(S, x); ok(e >= W.T1.lo - 1e-9 && e <= W.T1.hi + 1e-9 && x.effE >= 0 && x.effE <= 1 && x.effI >= 0 && x.effI <= 1 && x.effV >= W.T1.vFloor - 1e-9 && x.effV <= 1, 'effort and its three parts stay inside their bounds: ' + x.name); });
   /* E: a harder target lowers the belief that it can be done; coaching raises it */
-  var e0 = (E.setTarget13(S, p.id, 'steady'), E.eff13(S, p), p.effE), e1 = (E.setTarget13(S, p.id, 'stretch'), E.eff13(S, p), p.effE), e2 = (E.setTarget13(S, p.id, 'hard'), E.eff13(S, p), p.effE);
+  var e0 = (E.setTarget13(S, p.id, 'steady'), E.eff13(S, p), p.effE), e1 = (E.setTarget13(S, p.id, 'stretch'), E.eff13(S, p), p.effE), e2 = (E.setTarget13(S, p.id, 'extreme'), E.eff13(S, p), p.effE);
   ok(e0 >= e1 && e1 >= e2 && e0 > e2, 'a harder target lowers effE: ' + [e0, e1, e2].map(function (v) { return v.toFixed(3); }).join(' > '));
   p.coachW13 = S.week; E.eff13(S, p); ok(p.effE >= e2 && (e2 >= 1 || p.effE > e2), 'coaching in the last 4 weeks raises effE'); p.coachW13 = null;
   /* I: the promise record */
@@ -149,7 +149,7 @@ if (want('report')) (function () {
   ok(/^Promises made \d+, kept \d+, broken \d+, still open \d+\.$/.test(fact('fair', 'promise13').t) && fact('fair', 'promise13').of > 0, 'promises: ' + fact('fair', 'promise13').t);
   ok(/^Bad news told \d+ times?: explained with questions \d+, short announcement \d+, message only \d+/.test(fact('rel', 'news13').t), 'bad news: ' + fact('rel', 'news13').t);
   ok(/^\d+ of \d+ (answer|answers) to a complaint matched/.test(fact('judge', 'answer13').t), 'complaints: ' + fact('judge', 'answer13').t);
-  ok(/^\d+ of \d+ stretch or hard targets? went to/.test(fact('deleg', 'target13').t), 'targets: ' + fact('deleg', 'target13').t);
+  ok(/^\d+ of \d+ stretch or extreme targets? went to/.test(fact('deleg', 'target13').t), 'targets: ' + fact('deleg', 'target13').t);
   ok(/The same kind of case was decided differently from the last one \d+ times?/.test(fact('fair', 'case13').t), 'cases: ' + fact('fair', 'case13').t);
   /* counted from events: the same numbers come out when every hidden value is wiped before the report is built */
   var W2 = JSON.parse(JSON.stringify(S)); Object.keys(W2.people).forEach(function (id) { var p = W2.people[id]; HIDDEN.forEach(function (k) { if (k !== 'trustCeo') delete p[k]; }); });
@@ -224,6 +224,107 @@ if (want('save')) (function () {
   var done = BL.play(31, B.sensible, 12, 'people'), snap = JSON.stringify(done); delete done.th13; var d2 = JSON.parse(JSON.stringify(done)); E.migrate13(d2);
   ok(done.over && !d2.th13, 'a finished run is left as it is');
   console.log('save ok: a v0.12 save at week ' + w0 + ' migrates and plays to week ' + S.week);
+})();
+
+/* ---------- v0.13.1: departments, heads, desks ---------- */
+if (want('org')) (function () {
+  var S = game(4242, 12, 'people'); week(S);
+  ok(D.DEPTS.co.en === 'CEO Office' && D.DEPTS.co.th === 'สำนักงานประธานบริหาร' && D.DEPTS.it.th === 'ฝ่ายไอที' && D.POS.it_mgr.title === 'IT Manager' && D.POS.it_mgr.th === 'ผู้จัดการฝ่ายไอที' && D.POS.it_mgr.salary === 90000 && D.POS.it_mgr.tasks.length === 5 && D.POLICY.appeal.th === 'กระบวนการอุทธรณ์', 'the new groups, the IT Manager and the Thai names as agreed');
+  var G = E.openGroups13(S);
+  ok(G.map(function (g) { return g.dept; }).join() === 'co,sales,delivery,fin,hr,it', 'the jobs to open come in sections: ' + G.map(function (g) { return g.dept; }).join());
+  ok(G[0].jobs.join() === 'secretary' && G[1].jobs[0] === 'head_sales' && G[2].jobs[0] === 'head_delivery' && G[3].jobs[0] === 'fin_mgr' && G[4].jobs[0] === 'hr_mgr' && G[5].jobs.join() === 'it_mgr,it_specialist' && G[4].jobs.indexOf('admin_it') > 0, 'each section starts with its head job; Admin & IT Officer stays in HR & Admin');
+  ok(E.defaultMgr13(S, 'ae') === 'hs' && E.defaultMgr13(S, 'consultant') === 'hd' && E.defaultMgr13(S, 'accountant') === 'fm' && E.defaultMgr13(S, 'hr_officer') === 'hm', 'a new seat reports to the head of its department by default');
+  ok(E.defaultMgr13(S, 'secretary') === 'ceo' && E.defaultMgr13(S, 'it_specialist') === 'ceo' && E.defaultMgr13(S, 'head_sales') === 'ceo', 'CEO Office, IT without a manager, and any head job report to the CEO');
+  var a = E.addPosition(S, 'secretary', 'ceo'), b = E.addPosition(S, 'it_specialist', 'ceo'), c = E.addPosition(S, 'it_specialist', 'hm');
+  ok(S.pos[a.id].dept === 'co' && S.pos[b.id].dept === 'it' && S.pos[c.id].dept === 'hr', 'Secretary: CEO Office. IT Specialist under the CEO: IT. Under the HR Manager: HR & Admin');
+  E.setManager(S, b.id, 'hm'); ok(S.pos[b.id].dept === 'hr', 'an IT seat moved under the HR Manager becomes HR & Admin');
+  E.setManager(S, b.id, 'ceo'); ok(S.pos[b.id].dept === 'it', 'moved back to the CEO it is IT again');
+  var m = E.addPosition(S, 'it_mgr', 'hm');
+  ok(m.ok && S.pos[m.id].mgr === 'ceo' && S.pos[m.id].dept === 'it' && S.pos[m.id].isMgr && !S.pos[m.id].second13 && E.defaultMgr13(S, 'it_specialist') === m.id, 'the first IT Manager is a normal head: reports to the CEO, no penalty, and IT seats now default to it');
+  function fill(G2, id) { var cd = G2.cands.filter(function (x) { return x.forPos === id; })[0]; if (!cd) { E.genCandidates(G2, id, 2); cd = G2.cands.filter(function (x) { return x.forPos === id; })[0]; } cd.interviewed = true; var r = E.hire(G2, cd.id, id), np = G2.people[r.pid]; np.sick = 0; np.offWhy = null; return np; }
+  var itm = fill(S, m.id); S.meeting = null; var M = E.meeting(S);
+  ok(M.rows.some(function (r) { return r.d === 'it' && r.p === itm.id; }) && E.MEET_TEAMS.length === 4, 'the IT Manager reports for IT in the management meeting');
+  /* a second head */
+  var hs = S.people[S.pos.hs.holder], j0 = hs.jInter, d0 = hs.jDist, st0 = hs.sting13 || 0, mo = hs.morale;
+  var h2 = E.addPosition(S, 'head_sales', 'hd');
+  ok(h2.ok && S.pos[h2.id].mgr === 'ceo' && S.pos[h2.id].dept === 'sales' && S.pos[h2.id].second13 === S.week, 'a second Head of Sales can be opened: it reports to the CEO and stays in Sales');
+  ok(hs.jInter < j0 && hs.jDist < d0 && (hs.sting13 || 0) > st0 && hs.morale < mo, 'the head already there takes it as being passed over');
+  ok(E.headPos(S, 'sales').id === 'hs', 'the one who was there first is the head');
+  var al0 = S.depts.sales.align; E.org13Week(S); ok(S.depts.sales.align === al0, 'no weekly cost while the second seat is empty');
+  var n2 = fill(S, h2.id); ok(E.tie(S, n2.id, hs.id) <= -25, 'the two heads start with a strained relationship: ' + E.tie(S, n2.id, hs.id));
+  al0 = S.depts.sales.align; var un0 = S.meters.uncertainty; E.org13Week(S);
+  ok(Math.abs(S.depts.sales.align - (al0 - E.W13.ORG.twoAlign)) < 1e-9 && S.meters.uncertainty > un0, 'two heads in one department: alignment slips and uncertainty rises every week');
+  for (var i = 0; i < 6 && !S.over; i++) week(S);
+  ok(S.week >= 7 || S.over, 'a company with a CEO Office, an IT team with its manager and two heads of Sales plays on without error to week ' + S.week);
+  var keep = S.pos.hs.holder; S.pos.hs.holder = null; ok(E.headPos(S, 'sales').id === h2.id, 'if the first head\'s seat empties, the other one is the head'); S.pos.hs.holder = keep;
+  /* desks */
+  var X = game(77, 12, 'people'); week(X);
+  ok(E.officeCap(X, 'hq') === 24 && E.deskLimit13(X, 'hq') === 30, 'small office: built for 24, desks up to 30');
+  var k = 0, r; while ((r = E.addPosition(X, 'consultant', 'hd')).ok && k++ < 60) { /* open seats until refused */ }
+  ok(E.desksAt13(X, 'hq') === 30 && /no room for another desk/.test(r.err || ''), 'opening a seat is refused once the office has desks for a quarter over its capacity: ' + (r.err || ''));
+  X.locs.hq.office = 1; ok(E.deskLimit13(X, 'hq') === 47, 'medium office: 38, desks up to 47'); X.locs.hq.office = 2; ok(E.deskLimit13(X, 'hq') === 75, 'large office: 60, desks up to 75'); X.locs.hq.office = 0;
+  ok(E.crowdCost13(0) === 0 && E.crowdCost13(1) === 15 && E.crowdCost13(2) === 30 && E.crowdCost13(3) === 55 && E.crowdCost13(6) === 130, 'each person over capacity: 15 points for the first two, 25 for each one after');
+  var c0 = E.crowding, px = people(X)[0], sp0 = (E.hyg13(X), px.hyg.space); E.crowding = function () { return 3; }; E.hyg13(X); var sp3 = px.hyg.space; E.crowding = c0; E.hyg13(X);
+  ok(sp3 >= Math.min(100, sp0 + 55) - 1e-9, 'three people over capacity raise the unmet need for space by 55 points (to the cap of 100): ' + sp0 + ' -> ' + sp3);
+  /* a save from before this build */
+  var O = game(505, 12, 'people'); week(O); var s1 = E.addPosition(O, 'secretary', 'ceo'), t1 = E.addPosition(O, 'it_specialist', 'ceo'), t2 = E.addPosition(O, 'it_specialist', 'hm');
+  O.pos[s1.id].dept = 'hr'; O.pos[t1.id].dept = 'hr'; delete O.org13; delete O.depts.co; delete O.depts.it; E.org13(O);
+  ok(O.pos[s1.id].dept === 'co' && O.pos[t1.id].dept === 'it' && O.pos[t2.id].dept === 'hr' && O.depts.co && O.depts.it, 'an older save: a Secretary or IT Specialist under the CEO joins the new group; one under the HR Manager stays');
+  console.log('org ok: sections, default manager, CEO Office, IT and its manager, a second head, desk limits, crowding, older saves');
+})();
+
+/* ---------- v0.13.1: a promise is about something specific ---------- */
+if (want('promise')) (function () {
+  var S = game(4242, 12, 'people'); week(S); week(S);
+  var ps = people(S).filter(function (x) { return E.working(x) && x.status === 'active'; }), p = ps[1], q = ps[3], l0 = E.loadOf, over = {};
+  E.loadOf = function (S2, x) { return over[x.id] != null ? over[x.id] : l0.apply(this, arguments); };
+  try {
+    ok(Object.keys(E.PROMISE13).sort().join() === 'ask,dayoff,fix,load,promo,raise,teamload,train,vacancy' && Object.keys(E.TARGET13).join() === 'steady,stretch,extreme', 'the kinds of promise, and the three targets (the top one is Extreme)');
+    /* nothing hidden: a workload the player has not seen is not offered */
+    S.upgrades.hris = false; p.loadSeen = null; over[p.id] = 1.3;
+    ok(!E.promiseOffers13(S, p).stats.some(function (x) { return x.v === 'load'; }), 'a workload the player has not seen carries no tick box');
+    p.loadSeen = 1.3; var off = E.promiseOffers13(S, p);
+    ok(off.stats.some(function (x) { return x.v === 'load' && x.what === 'load'; }), 'a workload seen to be over full hours can carry a promise');
+    /* workload: judged in the due week */
+    ok(E.promise13(S, p.id, 'load', S.week + 1).ok && E.promise13(S, p.id, 'load', S.week + 1).err && !E.promiseOffers13(S, p).stats.some(function (x) { return x.v === 'load'; }), 'the promise is open, cannot be made twice, and its tick box is gone');
+    over[p.id] = .95; week(S); week(S);     /* made in week w, due in week w + 1: judged when that week closes */
+    ok(p.promises.filter(function (x) { return x.what === 'load'; })[0].state === 'kept', 'workload at or under full hours in the due week: kept');
+    over[q.id] = 1.3; q.loadSeen = 1.3; E.promise13(S, q.id, 'load', S.week + 1); week(S); week(S);
+    ok(q.promises.filter(function (x) { return x.what === 'load'; })[0].state === 'broken', 'still over full hours in the due week: broken');
+    /* a problem in the log */
+    E.log(S, 'bad', 'Test problem one.', { pid: p.id }); var n1 = S.feed[S.feed.length - 1].n; E.log(S, 'bad', 'Test problem two.', { pid: p.id }); var n2 = S.feed[S.feed.length - 1].n;
+    off = E.promiseOffers13(S, p); ok(off.log[n1] && off.log[n1].what === 'fix' && off.log[n2], 'a problem from the last weeks can carry a promise');
+    E.oneTopic(S, p, { k: 'log', v: n1, label: 'Test problem one', pr: { what: 'fix', ref: n1, due: 2 } }); E.promise13(S, p.id, 'fix', S.week + 1, { ref: 987654 });   /* a line nobody will put right */
+    ok(p.promises.filter(function (x) { return x.what === 'fix' && x.state === 'open'; }).length === 2, 'the tick box on a 1:1 topic makes the promise about that very line; two problems, two promises');
+    E.entry(S, n1).fixed = S.week; week(S); week(S);
+    var f1 = p.promises.filter(function (x) { return x.ref === n1; })[0], f2 = p.promises.filter(function (x) { return x.ref === 987654; })[0];
+    ok(f1.state === 'kept' && f2.state === 'broken', 'put right: kept. Not put right by the due week: broken');
+    /* their complaint */
+    S.backlog = S.backlog.filter(function (x) { return x.kind !== 'complain13'; });
+    E.pushBacklog(S, { kind: 'complain13', pid: p.id, c: 'tools', v: 0, due: 999, due13: S.week + 3, tries: 0 }); var cx = S.backlog.filter(function (x) { return x.kind === 'complain13'; })[0];
+    off = E.promiseOffers13(S, p); ok(off.asks.some(function (x) { return x.id === cx.id && x.what === 'ask'; }), 'their open complaint can carry a promise');
+    E.promise13(S, p.id, 'ask', S.week + 2, { ref: cx.id }); E.answer13(S, cx.id, 'recog'); ok(p.promises.filter(function (x) { return x.what === 'ask'; })[0].state === 'open', 'the wrong answer does not keep it');
+    E.answer13(S, cx.id, 'tools'); ok(p.promises.filter(function (x) { return x.what === 'ask'; })[0].state === 'kept', 'the matching answer keeps it');
+    /* pay, training: the talking point with its tick box */
+    var r = ps[4]; E.oneTopic(S, r, { k: 'stat13', v: 'pay', label: 'Pay', pr: { what: 'raise', due: 2 } }); ok(E.openPromises13(S, r.id).some(function (x) { return x.what === 'raise' && x.dueWeek === S.week + 2; }), 'a pay review promised in a 1:1 about their pay');
+    E.promiseNo13(S, r.id, 'raise'); ok(r.promises.filter(function (x) { return x.what === 'raise'; })[0].state === 'kept', 'a no with the reason keeps a pay promise');
+    E.promise13(S, r.id, 'train', S.week + 2); S.cal = S.cal.map(function () { return null; }); E.addBlock(S, { t: 'coach', pid: r.id, skill: 'com' }); week(S, function () {});   /* a week with only this block on the calendar */
+    ok(r.promises.filter(function (x) { return x.what === 'train'; })[0].state === 'kept', 'a coaching block keeps a training promise');
+    /* the team: fewer overloaded, a seat filled */
+    var t = ps.filter(function (x) { return E.posOf(S, x) && E.posOf(S, x).dept === 'delivery' && !E.posOf(S, x).isMgr; })[0], mate = ps.filter(function (x) { return x !== t && E.posOf(S, x) && E.posOf(S, x).dept === 'delivery'; })[0];
+    over = {}; over[mate.id] = 1.4; off = E.promiseOffers13(S, t); ok(off.dash.workload && off.dash.workload.what === 'teamload', 'the team\'s workload on the dashboard can carry a promise when someone in the team is overloaded');
+    E.promise13(S, t.id, 'teamload', S.week + 1); over[mate.id] = .9; ps.forEach(function (x) { if (over[x.id] == null) over[x.id] = .9; }); week(S); week(S);
+    ok(t.promises.filter(function (x) { return x.what === 'teamload'; })[0].state === 'kept', 'fewer overloaded people in the team in the due week: kept');
+    var seat = E.addPosition(S, 'consultant', 'hd'); off = E.promiseOffers13(S, t); ok(off.dash.vacancies && off.dash.vacancies.what === 'vacancy', 'an open seat in their team can carry a promise');
+    E.promise13(S, t.id, 'vacancy', S.week + 3); var cd = S.cands.filter(function (x) { return x.forPos === seat.id; })[0]; cd.interviewed = true; E.hire(S, cd.id, seat.id); week(S);
+    ok(t.promises.filter(function (x) { return x.what === 'vacancy'; })[0].state === 'kept', 'the seat filled: kept');
+    ok(!E.promiseOffers13(S, t).dash.cash && !E.promiseOffers13(S, t).dash.revenue, 'cash and profit carry no tick box');
+    /* the target switch */
+    E.oneTopic(S, t, { k: 'target13', v: 'extreme', label: 'Extreme target' }); ok(t.target === 'extreme', 'the 1:1 agrees an Extreme target');
+    var fx = S.th13.ev.filter(function (e) { return e.k === 'kept'; }).length, bx = S.th13.ev.filter(function (e) { return e.k === 'broken'; }).length, rep = E.facts13(S, 12).fair.filter(function (x) { return x.k === 'promise13'; })[0];
+    ok(rep.n === fx && new RegExp('kept ' + fx + ', broken ' + bx).test(rep.t), 'the report counts them: ' + rep.t);
+  } finally { E.loadOf = l0; }
+  console.log('promise ok: workload, a problem, a complaint, pay, training, the team, an open seat');
 })();
 
 /* ---------- the bots (the test list of Build 9) ---------- */

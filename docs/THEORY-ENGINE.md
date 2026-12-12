@@ -12,7 +12,7 @@ A person puts in effort when three things hold together: they believe they can d
 
 **Formula**
 
-- `effE = clamp(skillFit(p, target) - 0.6 x overload + 0.1 x coachedLast4w, 0, 1); target shift: steady 0, stretch 0.1, hard 0.25`
+- `effE = clamp(skillFit(p, target) - 0.6 x overload + 0.1 x coachedLast4w, 0, 1); target shift: steady 0, stretch 0.1, extreme 0.25`
 - `effI = 0.5 x promiseRecord + 0.3 x jProc / 100 + 0.2 x mgrFollowThrough; promiseRecord = (kept + 1) / (kept + broken + 2)`
 - `effV = how far what was on offer lately matches p.motive, floor 0.3`
 - `core = (effE x effI x effV) ^ (1/3)`
@@ -24,12 +24,12 @@ A person puts in effort when three things hold together: they believe they can d
 
 **Shows up in:** Lens 2 Delegation, Lens 4 Developing people, Lens 6 Fair process
 
-- Lens 2: stretch or hard targets that went to someone whose skills did not yet cover the job
+- Lens 2: stretch or extreme targets that went to someone whose skills did not yet cover the job
 - Lens 4: people on a target above their skills who got coaching afterwards
 - Lens 6: promises made, kept, broken, still open
 - Lens 4: recognition that matched what drives the person (only once the driver was found)
 
-A promise is kept when the raise or an explained no, the promotion review, the training or the day off happens by the due week; it is broken when that week passes. mgrFollowThrough is the share of the head's own items closed on time. A broken promise is also remembered for a few weeks as a higher chance of leaving (W13.T2.stingBroken).
+A promise is a tick box on something specific in a 1:1: a problem from the last weeks (kept when it is put right), the person's own ask (kept when it is granted, or for pay when the answer is a no with the reason), their workload when over full hours (kept when they are at or under full hours in the due week), their pay when below market, a skill below what their seat needs (kept by coaching or a course), or the team's workload or an open seat (kept when fewer people are overloaded, or the seat is filled). It is broken when the due week passes. mgrFollowThrough is the share of the head's own items closed on time. A broken promise is also remembered for a few weeks as a higher chance of leaving (W13.T2.stingBroken).
 
 **Weights (final values)**
 
@@ -37,7 +37,7 @@ A promise is kept when the raise or an explained no, the promotion review, the t
 |---|---|
 | `T1.shift.steady` | 0 |
 | `T1.shift.stretch` | 0.1 |
-| `T1.shift.hard` | 0.25 |
+| `T1.shift.extreme` | 0.25 |
 | `T1.overload` | 0.6 |
 | `T1.coached` | 0.1 |
 | `T1.wPromise` | 0.5 |
@@ -202,6 +202,9 @@ Comfort upgrades are the Pantry, the Wellness and quiet room and the Canteen. Sy
 | `T4.fix` | 45 |
 | `T4.fixDecay` | 0.1 |
 | `T4.morale` | 60 |
+| `T4.crowd1` | 15 |
+| `T4.crowd2` | 25 |
+| `T4.crowdStep` | 2 |
 
 ## T5 Job characteristics model (deferred)
 

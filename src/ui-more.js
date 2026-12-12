@@ -14,7 +14,7 @@
   U.ACT.hire = function (d) {
     var S = U.state, c = S.cands.filter(function (x) { return x.id === d.cid; })[0]; if (!c) return;
     var q0 = S.pos[c.forPos], key = q0 ? E.openKey(S, q0) : null, r = E.hire(S, d.cid, key ? UI.recSeat[key] : null);
-    if (r.err) toast(r.err); else { toast(S.people[r.pid].name + ' joins as ' + E.posOf(S, S.people[r.pid]).title); UI.fitted = false; if (key) delete UI.recSeat[key]; }
+    if (r.err) toast(r.err); else { toast(S.people[r.pid].name + ' joins as ' + E.posOf(S, S.people[r.pid]).title); if (key) delete UI.recSeat[key]; }
     save(); render();
   };
   function ib(act, attrs, icon, label, tip, cls) { return '<button class="ib ' + (cls || '') + '" data-act="' + act + '" ' + attrs + ' data-tip="' + esc(tip || label) + '" aria-label="' + esc(tip || label) + '">' + ico(IC[icon], 17) + '<small>' + label + '</small></button>'; }

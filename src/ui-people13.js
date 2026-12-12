@@ -55,22 +55,60 @@
   U.ACT.promiseNo13 = function (d) { var r = E.promiseNo13(U.state, d.pid, d.v); if (r.err) { toast(r.err); return; } toast('You told them no, and why. The promise is kept.'); save(); render(); };
   U.ACT.promiseDone13 = function (d) { var r = E.promiseDone13(U.state, d.pid, d.v); if (r.err) { toast(r.err); return; } toast('Course booked. The promise is kept.'); save(); render(); };
 
-  /* ---------- the 1:1: agree a target, make a promise ---------- */
-  U.topics13 = function (S, P, p) {
-    var cur = P.topic, due = P.due13 || 3;
-    function row(k, v, label, small, icon) {
-      var on = !!cur && cur.k === k && String(cur.v) === String(v);
-      return '<button class="row' + (on ? ' sel' : '') + '" data-act="pickTopic" data-k="' + k + '" data-v="' + v + '" data-label="' + esc(label) + '"><span class="f-ic">' + ico(IC[icon], 15) + '</span><span class="row-m"><b>' + esc(label) + '</b>' + (small ? '<small>' + esc(small) + '</small>' : '') + '</span></button>';
+  /* ---------- the 1:1 window (v0.13.1) ----------
+     How often; Talk about (nothing special, develop yourself, agree a target, a figure from the dashboard); A recent event; Their team; About the person.
+     One talking point per 1:1. A promise is a tick box on the row it is about: a problem, their ask, or one of their figures. */
+  U.one13 = function (S, P, p, tp, often) {
+    var cur = P.topic, off = E.promiseOffers13(S, p), due = (cur && cur.pr && cur.pr.due) || P.due13 || 3, mkk = D.MARKET_KEYS || [], nm = esc(first(p.name));
+    function on(k, v) { return !!cur && cur.k === k && String(cur.v) === String(v); }
+    function tick(k, v, label, o) {
+      if (!o) return ''; var t = on(k, v) && !!cur.pr && cur.pr.what === o.what;
+      return '<button class="tick13' + (t ? ' on' : '') + '" role="checkbox" aria-checked="' + t + '" data-act="pickPromise13" data-k="' + k + '" data-v="' + v + '" data-label="' + esc(label) + '" data-what="' + o.what + '"' + (o.ref != null ? ' data-ref="' + o.ref + '"' : '') + ' data-tip="They will count on it. You name the week."><i aria-hidden="true"></i><span>' + esc(o.say) + '</span></button>';
     }
-    var T = { steady: 'The job as it is today.', stretch: 'A little more than today.', hard: 'A lot more than today. It lands only if their skills and their week have room for it.' };
-    var tg = '<h4>Agree a target</h4><div class="rows">' + Object.keys(E.TARGET13).map(function (k) { return row('target13', k, E.TARGET13[k] + ' target' + (p.target === k ? ' (now)' : ''), T[k], 'target13'); }).join('') + '</div>';
-    var seg = '<div class="seg small" role="group" aria-label="Promise due">' + [1, 2, 3, 4].map(function (w) { return '<button data-act="pickSet" data-f="due13" data-v="' + w + '" aria-pressed="' + (due === w) + '">' + (w === 1 ? 'In 1 week' : 'In ' + w + ' weeks') + '</button>'; }).join('') + '</div>';
-    var open = E.openPromises13(S, p.id);
-    var pr = '<h4>Make a promise</h4>' + seg + '<div class="rows">' + Object.keys(E.PROMISE13).map(function (k) {
-      var has = open.some(function (x) { return x.what === k; });
-      return has ? '' : row('promise13', k + ':' + due, 'Promise ' + E.PROMISE13[k], 'They will count on it. Keep it by the date, or tell them no and why.', 'promise13');
-    }).join('') + '</div>';
-    return tg + pr;
+    function dueSeg() { return '<div class="due13"><span class="small muted">Keep it</span><div class="seg small" role="group" aria-label="Promise due">' + [1, 2, 3, 4].map(function (w) { return '<button data-act="due13" data-v="' + w + '" aria-pressed="' + (due === w) + '">' + (w === 1 ? 'in 1 week' : 'in ' + w + ' weeks') + '</button>'; }).join('') + '</div></div>'; }
+    function row(k, v, label, small, icon, tone, o) {
+      var sel = on(k, v);
+      return '<div class="row13' + (o ? ' can' : '') + '"><button class="row' + (sel ? ' sel' : '') + '" data-act="pickTopic" data-k="' + k + '" data-v="' + v + '" data-label="' + esc(label) + '"><span class="f-ic f-' + (tone || 'info') + '">' + ico(IC[icon] || IC.info, 15) + '</span><span class="row-m"><b>' + esc(label) + '</b>' + (small ? '<small>' + esc(small) + '</small>' : '') + '</span></button>' + tick(k, v, label, o) + (sel && cur.pr ? dueSeg() : '') + '</div>';
+    }
+    var TG = { steady: 'the job as it is today', stretch: 'a little more than today', extreme: 'a lot more than today: it lands only if their skills and their week have room for it' }, tsel = cur && cur.k === 'target13' ? cur.v : null;
+    var figs = tp.dash, own = figs.filter(function (x) { return mkk.indexOf(x.v) < 0; }), mkt = figs.filter(function (x) { return mkk.indexOf(x.v) >= 0; }), dsel = cur && cur.k === 'dash' ? cur.v : '';
+    function opt(x) { return '<option value="' + x.v + '"' + (dsel === x.v ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }
+    function chip(x) { return '<button class="chip' + (dsel === x.v ? ' on' : '') + '" data-act="pickTopic" data-k="dash" data-v="' + x.v + '" data-label="' + esc(x.label) + '">' + esc(x.label) + '</button>'; }
+    var talk = '<h4>Talk about</h4><div class="rows">' +
+      '<button class="row' + (!cur ? ' sel' : '') + '" data-act="pickTopic" data-k=""><span class="f-ic">' + ico(IC.one, 15) + '</span><span class="row-m"><b>Nothing special</b><small>Trust, and you learn who they are</small></span></button>' +
+      '<button class="row' + (on('grow', 'grow') ? ' sel' : '') + '" data-act="pickTopic" data-k="grow" data-v="grow" data-label="Develop yourself"><span class="f-ic">' + ico(IC.review, 15) + '</span><span class="row-m"><b>Develop yourself</b><small>Ask them to take their own growth in hand. They may, or may not.</small></span></button>' +
+      '<div class="row line13' + (tsel ? ' sel' : '') + '"><span class="f-ic">' + ico(IC.target13, 15) + '</span><span class="row-m"><b>Agree a target</b><small>' + (tsel ? esc(E.TARGET13[tsel]) + ': ' + TG[tsel] + '.' : 'Now ' + esc((E.TARGET13[p.target] || 'Steady').toLowerCase()) + '. Flip the switch to agree a new one.') + '</small></span>' +
+        '<div class="seg small sw13" role="group" aria-label="Target">' + Object.keys(E.TARGET13).map(function (k) { return '<button data-act="pickTopic" data-k="target13" data-v="' + k + '" data-label="' + E.TARGET13[k] + ' target" aria-pressed="' + (tsel === k) + '">' + E.TARGET13[k] + '</button>'; }).join('') + '</div></div>' +
+      '<div class="row line13 dash13' + (dsel ? ' sel' : '') + '"><span class="f-ic">' + ico(IC.results || IC.info, 15) + '</span><span class="row-m"><b>A figure from the dashboard</b><small>What they know about it, in their own words</small></span>' +
+        '<select class="dash13-sel" data-chg="pickDash13" aria-label="A figure from the dashboard"><option value="">Pick a figure</option><optgroup label="The company">' + own.map(opt).join('') + '</optgroup><optgroup label="The market, outside your control">' + mkt.map(opt).join('') + '</optgroup></select>' +
+        '<div class="dash13-list"><div class="chips topic-chips">' + own.map(chip).join('') + '</div><div class="chips topic-chips mkt13"><span class="small muted">The market:</span>' + mkt.map(chip).join('') + '</div></div></div>' +
+      (dsel && off.dash[dsel] ? '<div class="row13 can under13">' + tick('dash', dsel, cur.label, off.dash[dsel]) + (cur.pr ? dueSeg() : '') + '</div>' : '') +
+      '</div>';
+    var evs = tp.events.length ? '<h4>A recent event</h4><div class="rows">' + tp.events.map(function (x) { return row(x.k, x.v, x.label, '', 'flag'); }).join('') + '</div>' : '';
+    var team = tp.team.length ? '<h4>Their team</h4><div class="rows">' + tp.team.map(function (x) { return row(x.k, x.v, x.label, '', x.tone === 'bad' ? 'warn' : 'people', x.tone, off.log[x.v]); }).join('') + '</div>' : '';
+    var about = tp.own.map(function (x) { return row(x.k, x.v, x.label, '', x.tone === 'bad' ? 'warn' : 'check', x.tone, off.log[x.v]); })
+      .concat(off.asks.map(function (a) { return row('ask13', a.id, a.label, 'Their ask', 'complain13', 'bad', a); }))
+      .concat(off.stats.map(function (t) { return row('stat13', t.v, t.label, '', t.v === 'load' ? 'clock' : t.v === 'pay' ? 'money' : 'review', 'bad', t); }));
+    var abt = about.length ? '<h4>About ' + nm + '</h4><div class="rows">' + about.join('') + '</div>' : '';
+    var acts = P.edit && P.i != null ? '<div class="blkacts13"><span class="small muted">This 1:1</span><button class="btn small" data-act="edit13" data-v="move" data-i="' + P.i + '" data-ic="move">Move</button><button class="btn small" data-act="edit13" data-v="copy" data-i="' + P.i + '" data-ic="copy">Copy</button><button class="btn small danger" data-act="edit13" data-v="remove" data-i="' + P.i + '" data-ic="trash">Remove</button></div>' : '';
+    return often + talk + evs + team + abt + acts;
+  };
+  U.ACT.pickPromise13 = function (d) {
+    var P = UI.pick; if (!P) return;
+    var same = P.topic && P.topic.k === d.k && String(P.topic.v) === String(d.v) && P.topic.pr && P.topic.pr.what === d.what;
+    P.topic = { k: d.k, v: d.k === 'log' ? +d.v : d.v, label: d.label };
+    if (!same) P.topic.pr = { what: d.what, ref: d.ref == null || d.ref === '' ? null : (isNaN(+d.ref) ? d.ref : +d.ref), due: P.due13 || 3 };
+    render();
+  };
+  U.ACT.due13 = function (d) { var P = UI.pick; if (!P) return; P.due13 = +d.v; if (P.topic && P.topic.pr) P.topic.pr.due = +d.v; render(); };
+  U.CHG.pickDash13 = function (v) { var P = UI.pick; if (!P) return; var f = D.TOPICS.filter(function (x) { return x.id === v; })[0]; P.topic = f ? { k: 'dash', v: f.id, label: f.en } : null; render(); };
+  U.ACT.edit13 = function (d) { UI.pick = null; UI.dlg = null; (d.v === 'move' ? U.ACT.moveFrom : d.v === 'copy' ? U.ACT.blockCopy : U.ACT.blockRemove)({ i: d.i }); };
+  /* a double click or double tap on a 1:1 opens this window straight away, not the small block window */
+  var slot13 = U.ACT.slot;
+  U.ACT.slot = function (d, el, e) {
+    var r = slot13.apply(this, arguments), S = U.state, q = UI.dlg;
+    if (q && q.type === 'block' && S.cal[q.i] && S.cal[q.i].t === 'one' && !(E.fixedAt && E.fixedAt(S, q.i))) { UI.dlg = null; U.ACT.blockEdit({ i: String(q.i) }); }
+    return r;
   };
 
   /* ---------- the profile: target, promises, what you have noticed, a day off ---------- */
@@ -78,11 +116,12 @@
     if (E.isMe(S, p) || p.target == null) return '';
     var open = E.openPromises13(S, p.id), done = (p.promises || []).filter(function (x) { return x.state !== 'open'; }), kept = done.filter(function (x) { return x.state === 'kept'; }).length;
     function act(pr) {
-      if (pr.what === 'dayoff') return '<button class="link-btn" data-act="giveDayOff13" data-pid="' + p.id + '">give the day off</button>';
-      if (pr.what === 'train') return '<button class="link-btn" data-act="promiseDone13" data-pid="' + p.id + '" data-v="train">book the course · ' + baht(15000) + '</button>';
-      return '<button class="link-btn" data-act="promiseNo13" data-pid="' + p.id + '" data-v="' + pr.what + '">say no, and why</button>';
+      if (pr.what === 'dayoff') return ' · <button class="link-btn" data-act="giveDayOff13" data-pid="' + p.id + '">give the day off</button>';
+      if (pr.what === 'train') return ' · <button class="link-btn" data-act="promiseDone13" data-pid="' + p.id + '" data-v="train">book the course · ' + baht(15000) + '</button>';
+      if (pr.what === 'raise' || pr.what === 'promo') return ' · <button class="link-btn" data-act="promiseNo13" data-pid="' + p.id + '" data-v="' + pr.what + '">say no, and why</button>';
+      return '';
     }
-    var prom = open.length ? open.map(function (pr) { return '<span class="prom13' + (pr.dueWeek <= S.week ? ' due' : '') + '">' + esc(E.PROMISE13[pr.what]) + ' by week ' + pr.dueWeek + ' · ' + act(pr) + '</span>'; }).join('<br>') : 'none open';
+    var prom = open.length ? open.map(function (pr) { return '<span class="prom13' + (pr.dueWeek <= S.week ? ' due' : '') + '">' + esc(E.PROMISE13[pr.what]) + ' by week ' + pr.dueWeek + act(pr) + '</span>'; }).join('<br>') : 'none open';
     var off = p.off13 === S.week + 1 ? 'next week' : p.off13 === S.week ? 'this week' : '';
     return '<dl class="kv kv13"><dt>Target</dt><dd>' + esc(E.TARGET13[p.target] || 'Steady') + (p.targetW13 ? ' · agreed week ' + p.targetW13 : '') + '</dd>' +
       '<dt>Your promises</dt><dd>' + prom + (done.length ? '<br><span class="muted small">kept ' + kept + ' · broken ' + (done.length - kept) + '</span>' : '') + '</dd>' +

@@ -22,7 +22,7 @@
   /* ---------- weights: every one is a game value, tuned with the bots ---------- */
   var W = E.W13 = {
     T1: {
-      shift: { steady: 0, stretch: .1, hard: .25 },   /* a harder target lowers "can I hit it" */
+      shift: { steady: 0, stretch: .1, extreme: .25 },   /* a harder target lowers "can I hit it" */
       overload: .6, coached: .1,
       wPromise: .5, wProc: .3, wFollow: .2,           /* I = promise record, fair rules, the manager's follow-through */
       vFloor: .3, vOffer: .5, vMotivator: .1,         /* V = floor + what is on offer for this person's driver + motivators */
@@ -44,7 +44,8 @@
     T4: {
       decay: .1, start: 30, recog: 25, learn: 15, promo: 40, lead: 20,
       complaint: .5, growLow: 25, growChance: .035, fix: 45, fixDecay: .1,
-      morale: 60                                       /* comfort removes a drag: morale above this adds no effort */
+      morale: 60,                                      /* comfort removes a drag: morale above this adds no effort */
+      crowd1: 15, crowd2: 25, crowdStep: 2             /* workplace: points on the unmet need for space for each person over capacity, the first two and then each one after */
     }
   };
   /* what ships with the game: ids, weights and the lenses each theory shows up in. Names, sources and formulas are in src/theory-registry.js,
@@ -148,6 +149,8 @@
      Formula: p.hyg[k] = how unmet each comfort need is (0 to 100), from pay against the market, workload, the workplace, the number of rules, the tools.
      Comfort lowers complaints. It never lifts effort above the person's normal level (see effort13). p.motivator decays 10% a week.
      Reads: pay gap, load, office, policies, systems. Writes: p.hyg, p.motivator. */
+  /* T4, workplace: each person over the office's capacity adds to the unmet need for space: 15 points for each of the first two, 25 for each one after */
+  E.crowdCost13 = function (over) { var t = W.T4; return over <= 0 ? 0 : t.crowd1 * Math.min(over, t.crowdStep) + t.crowd2 * Math.max(0, over - t.crowdStep); };
   E.hyg13 = function (S) {
     staff(S).forEach(function (p) {
       if (!p.hyg) E.init13(S, p, true);
@@ -155,7 +158,7 @@
       var env = {
         pay: -E.payGap(S, p) * 400,
         load: (E.loadOf(S, p) - 1) * 250,
-        space: 34 + E.crowding(S, l) * 12 - 12 * up('pantry') - 12 * up('quiet') - 10 * up('canteen') - 6 * up('rooms'),
+        space: 34 + E.crowdCost13(E.crowding(S, l)) - 12 * up('pantry') - 12 * up('quiet') - 10 * up('canteen') - 6 * up('rooms'),
         rules: 8 + Math.max(0, E.policyCount(S, l) - D.FREE_POLICIES) * 16 + (E.pol(S, l, 'approvals') === 2 ? 10 : 0),
         tools: 38 - 16 * (S.upgrades.it1 ? 1 : 0) - 10 * (S.upgrades.it2 ? 1 : 0) - 8 * (S.upgrades.it3 ? 1 : 0) - 4 * (S.upgrades.crm ? 1 : 0) + (S.digitalBar || 0) * 6
       };
@@ -216,7 +219,7 @@
       var m = E.mgrOf(S, p), head = m && !E.isMe(S, m) && working(m) ? clamp(E.mgrEff(S, m), 0, 1) : 0;
       for (var r in p.rew13) p.rew13[r] = clamp(p.rew13[r] * (1 - w1.rewDecay), 0, 1);
       p.rew13[p.motive] = clamp(p.rew13[p.motive] + w1.rewJob + w1.rewHead * head, 0, 1);
-      if (p.target === 'hard') E.reward13(S, p, 'ach', .12); else if (p.target === 'stretch') E.reward13(S, p, 'ach', .06);
+      if (p.target === 'extreme') E.reward13(S, p, 'ach', .12); else if (p.target === 'stretch') E.reward13(S, p, 'ach', .06);
       var q = E.posOf(S, p); if (q && q.isMgr) E.reward13(S, p, 'pow', .1);
       /* T2 and T3: a low meter or a seat that does not suit the driver adds to the chance of leaving, while it lasts */
       var low = (p.jDist < t2.flightLow ? 1 : 0) + (p.jProc < t2.flightLow ? 1 : 0) + (p.jInter < t2.flightLow ? 1 : 0);

@@ -7,15 +7,15 @@ module.exports = {
     name: 'Expectancy theory', source: 'Vroom, V. H. (1964). Work and Motivation. Wiley.',
     plain: 'A person puts in effort when three things hold together: they believe they can do what is asked (E), they believe delivering it leads to what was promised (I), and what is on offer is something they want (V). If any one of the three is near zero, effort drops, whatever the other two are.',
     formula: [
-      'effE = clamp(skillFit(p, target) - 0.6 x overload + 0.1 x coachedLast4w, 0, 1); target shift: steady 0, stretch 0.1, hard 0.25',
+      'effE = clamp(skillFit(p, target) - 0.6 x overload + 0.1 x coachedLast4w, 0, 1); target shift: steady 0, stretch 0.1, extreme 0.25',
       'effI = 0.5 x promiseRecord + 0.3 x jProc / 100 + 0.2 x mgrFollowThrough; promiseRecord = (kept + 1) / (kept + broken + 2)',
       'effV = how far what was on offer lately matches p.motive, floor 0.3',
       'core = (effE x effI x effV) ^ (1/3)',
       'effortMult = clamp(0.7 + 0.5 x core + existing stress, morale and trait modifiers, 0.7, 1.2)'
     ],
     variables: ['effE', 'effI', 'effV', 'target', 'promises'], code: ['E.skillFit13', 'E.promiseRecord13', 'E.follow13', 'E.eff13', 'E.effort13', 'E.setTarget13', 'E.promise13'],
-    facts: ['Lens 2: stretch or hard targets that went to someone whose skills did not yet cover the job', 'Lens 4: people on a target above their skills who got coaching afterwards', 'Lens 6: promises made, kept, broken, still open', 'Lens 4: recognition that matched what drives the person (only once the driver was found)'],
-    notes: 'A promise is kept when the raise or an explained no, the promotion review, the training or the day off happens by the due week; it is broken when that week passes. mgrFollowThrough is the share of the head\'s own items closed on time. A broken promise is also remembered for a few weeks as a higher chance of leaving (W13.T2.stingBroken).'
+    facts: ['Lens 2: stretch or extreme targets that went to someone whose skills did not yet cover the job', 'Lens 4: people on a target above their skills who got coaching afterwards', 'Lens 6: promises made, kept, broken, still open', 'Lens 4: recognition that matched what drives the person (only once the driver was found)'],
+    notes: 'A promise is a tick box on something specific in a 1:1: a problem from the last weeks (kept when it is put right), the person\'s own ask (kept when it is granted, or for pay when the answer is a no with the reason), their workload when over full hours (kept when they are at or under full hours in the due week), their pay when below market, a skill below what their seat needs (kept by coaching or a course), or the team\'s workload or an open seat (kept when fewer people are overloaded, or the seat is filled). It is broken when the due week passes. mgrFollowThrough is the share of the head\'s own items closed on time. A broken promise is also remembered for a few weeks as a higher chance of leaving (W13.T2.stingBroken).'
   },
   T2: {
     name: 'Organizational justice', source: 'Adams, J. S. (1965). Inequity in social exchange. Colquitt, J. A. (2001). On the dimensionality of organizational justice. Journal of Applied Psychology, 86(3).',

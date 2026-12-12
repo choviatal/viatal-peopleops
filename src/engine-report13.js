@@ -16,7 +16,7 @@
 
     /* Lens 2 Delegation: targets against what the person's skills cover; what was ordered and when it was ready */
     var tg = of('target').filter(function (e) { return e.level !== 'steady'; }), above = tg.filter(function (e) { return e.above; });
-    F.deleg.push({ k: 'target13', n: above.length, of: tg.length, t: tg.length ? above.length + ' of ' + pl(tg.length, 'stretch or hard target', 'stretch or hard targets') + ' went to someone whose skills did not yet cover the job.' : 'No stretch or hard target was set.',
+    F.deleg.push({ k: 'target13', n: above.length, of: tg.length, t: tg.length ? above.length + ' of ' + pl(tg.length, 'stretch or extreme target', 'stretch or extreme targets') + ' went to someone whose skills did not yet cover the job.' : 'No stretch or extreme target was set.',
       refs: tg.map(function (e) { return ref(e, nm(S, e.pid) + ': ' + e.level + ' target' + (e.above ? ', above their skills' : '')); }) });
     var ord = (S.orders13 || []).filter(function (o) { return o.w <= lastW; });
     F.deleg.push({ k: 'order13', n: ord.length, t: ord.length ? pl(ord.length, 'order', 'orders') + ' placed: paid at once, ready ' + span(ord.map(function (o) { return o.ready - o.w; })) + ' later.' : 'Nothing was ordered.',

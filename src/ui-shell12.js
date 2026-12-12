@@ -45,7 +45,7 @@
     var day = S.phase === 'run' ? Math.min(5, S.day) : 0;
     var days = D.DAYS.map(function (d, i) { return '<i class="' + (i < day ? 'done' : i === day && S.phase === 'run' ? 'now' : '') + '">' + d + '</i>'; }).join('');
     return '<div class="strip12" role="status" aria-label="Week ' + S.week + ', ' + (D.DAYS[Math.min(4, day)] || '') + '"><span class="wk">Week ' + S.week + '</span><span class="dy">' + days + '</span>' +
-      (run ? '<button class="sb12" data-act="pause" data-tip="Pause" aria-label="Pause">' + ico(IC.pause, 16) + '</button><button class="sb12 spd12" data-act="speedNext" data-tip="Speed. Tap to change." aria-label="Speed ' + UI.speed + ' times">' + UI.speed + '×</button>' : '<span class="small muted">Paused</span>') +
+      (run ? '<button class="sb12" data-act="pause" data-tip="Pause" aria-label="Pause">' + ico(IC.pause, 16) + '</button><span class="spdsw" role="radiogroup" aria-label="Speed" data-v="' + UI.speed + '" data-tip="Speed">' + [1, 2, 4].map(function (v) { return '<button role="radio" data-act="speed" data-v="' + v + '" aria-checked="' + (UI.speed === v) + '" aria-label="Speed ' + v + ' times">' + v + '×</button>'; }).join('') + '<i aria-hidden="true"></i></span><button class="sb12 spd12" data-act="speedNext" data-tip="Speed. Tap to change." aria-label="Speed ' + UI.speed + ' times">' + UI.speed + '×</button>' : '<span class="small muted">Paused</span>') +
       '<span class="bar"><i style="width:' + (day / 5 * 100) + '%"></i></span></div>';
   }
 
@@ -85,12 +85,14 @@
     var run = running(S), open = UI.open12 && !run, ph = phone();
     if (ph && open) { O.remove(); return; }                           /* phone with a page open: no canvas, no loop */
     O.sync(S); if (!O.ok) return;
+    O.speed = UI.speed || 1;                                           /* v0.13.1: people move at the game's speed */
     O.cap = open ? 20 : 60;                                            /* a page open on a desktop: the office keeps living, at a lower frame rate */
     var dock = !open && UI.run;
     if (ph) O.setPad(8, run ? 70 : 64, 8, (run ? 12 : 72) + (dock ? Math.round(window.innerHeight * 0.4) : 0));
     else O.setPad(run ? 24 : 84, run ? 76 : 76, dock ? 380 : 24, 24);
     O.start();
   }
+  if (O) O.nameOf = function (pid) { var S = U.state, p = S && S.people[pid]; return p ? (E.isMe(S, p) ? 'You' : p.name) : ''; };
   if (O) O.onPerson = function (pid) { var S = U.state; if (!S || running(S) || pid === 'ceo' || !S.people[pid]) return; UI.open12 = true; UI.just12 = true; U.ACT.seePerson({ id: pid }); };
   window.addEventListener('resize', function () { if (U.state && !UI.gate10) { var p = phone(); if (p !== UI.ph12) { UI.ph12 = p; render(); } } });
   UI.ph12 = phone();

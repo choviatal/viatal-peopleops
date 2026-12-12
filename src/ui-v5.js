@@ -108,6 +108,7 @@
       '<button class="side-item" data-act="newAsk" data-tip="New game" aria-label="New game">' + ico(IC.refresh, 20) + '</button></div></nav>' +
       '<div class="main"><header class="top"><div class="org-pick"><b>' + esc(D.COMPANY.en) + '</b></div>' +
       '<div class="clock"><span class="wk">Week ' + S.week + '<span class="muted small"> of ' + E.lenOf(S) + '</span></span></div>' + (U.clockChip ? U.clockChip(S) : '') + '<span class="top-gap"></span>' + cash +
+      '<span class="spdsw" role="radiogroup" aria-label="Speed" data-v="' + UI.speed + '" data-tip="Speed">' + [1, 2, 4].map(function (v) { return '<button role="radio" data-act="speed" data-v="' + v + '" aria-checked="' + (UI.speed === v) + '" aria-label="Speed ' + v + ' times">' + v + '×</button>'; }).join('') + '<i aria-hidden="true"></i></span>' +
       '<button class="spd" data-act="speedNext" data-tip="Speed. Tap to change." aria-label="Speed ' + UI.speed + ' times">' + ico(IC.speed, 13) + UI.speed + '×</button>' +
       tb('auto', 'loop', 'Auto', 'Auto-run: week after week until something needs you', 'auto', UI.auto) + runBtn +
       '<button class="tb bellb" data-act="bell" data-tip="Warnings, problems, people, activity" aria-label="What needs you" aria-pressed="' + UI.bell + '">' + ico(IC.bell, 18) + '<small>Alerts</small>' + (W.n ? '<span class="badge">' + W.n + '</span>' : '') + '</button></header>' +

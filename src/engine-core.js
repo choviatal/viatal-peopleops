@@ -51,8 +51,9 @@
   function reportsOf(S, posId) { return S.order.filter(function (id) { return S.pos[id] && S.pos[id].mgr === posId; }); }
   function deptMembers(S, dept) { return people(S).filter(function (p) { return p.dept === dept; }); }
   function headPos(S, dept) {
-    for (var i = 0; i < S.order.length; i++) { var q = S.pos[S.order[i]]; if (q.dept === dept && q.isMgr && q.mgr === 'ceo') return q; }
-    return null;
+    /* v0.13.1: with two heads in one department, the one who was there first is the head; if that seat is empty, the other one is */
+    for (var i = 0, first = null; i < S.order.length; i++) { var q = S.pos[S.order[i]]; if (q.dept === dept && q.isMgr && q.mgr === 'ceo') { if (q.holder) return q; first = first || q; } }
+    return first;
   }
   function directReports(S) { return people(S).filter(function (p) { return E.isMe(S, mgrOf(S, p)); }); }
 
@@ -331,7 +332,7 @@
     if (ofx.mgmt && t.link !== 'pooled') add('Your management meeting last week', .03 * ofx.mgmt);
     if (S.ownBuff && S.ownBuff.mgmt && t.link !== 'pooled') add('Extra management time last week', .02 * Math.min(3, +S.ownBuff.mgmt || 1));
     var crowd = E.crowding ? E.crowding(S, l) : 0;
-    if (crowd > 0) add('Office is overcrowded', -Math.min(.06, .02 * crowd));
+    if (crowd > 0) add('Office is overcrowded', -Math.min(.12, .02 * crowd));   /* v0.13.1: counts up to 6 over, not 3 */
     if (p.ramp > 0) add('Still new in the seat', -.12);
     if (q.holder !== p.id) {
       add('Not their own seat\'s task', -.05);

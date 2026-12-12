@@ -6,11 +6,13 @@
   D.COMPANY = { en: 'Baan Rao Services', th: 'บ้านเรา เซอร์วิสเซส', note: 'Fictional B2B services company' };
 
   D.DEPTS = {
-    exec: { en: 'Executive', th: 'ผู้บริหาร', color: '#172629', tint: 'rgba(23,38,41,.05)' },
+    exec: { en: 'CEO Office', th: 'สำนักงานประธานบริหาร', color: '#172629', tint: 'rgba(23,38,41,.05)' },
     sales: { en: 'Sales', th: 'ฝ่ายขาย', color: '#B4953F', tint: 'rgba(180,149,63,.10)' },
     delivery: { en: 'Delivery', th: 'ฝ่ายส่งมอบงาน', color: '#2F6F8F', tint: 'rgba(47,111,143,.09)' },
     fin: { en: 'Finance', th: 'ฝ่ายการเงิน', color: '#4F7942', tint: 'rgba(79,121,66,.10)' },
-    hr: { en: 'HR & Admin', th: 'ฝ่ายบุคคลและธุรการ', color: '#8A5A83', tint: 'rgba(138,90,131,.10)' }
+    hr: { en: 'HR & Admin', th: 'ฝ่ายบุคคลและธุรการ', color: '#8A5A83', tint: 'rgba(138,90,131,.10)' },
+    it: { en: 'IT', th: 'ฝ่ายไอที', color: '#4F5D8C', tint: 'rgba(79,93,140,.10)' },     /* v0.13.1: its own group once an IT seat reports to the CEO or to an IT Manager */
+    co: { en: 'CEO Office', th: 'สำนักงานประธานบริหาร', color: '#3B4B4E', tint: 'rgba(23,38,41,.07)' }   /* v0.13.1: the seats that work for the CEO directly (the CEO's own record stays 'exec') */
   };
   D.DEPT_ORDER = ['sales', 'delivery', 'fin', 'hr'];
 
@@ -225,7 +227,7 @@
       t('Onboarding and records', 'dig', 1, 10, 'pooled', null, 'protect', .6, 'compliance', true),
       t('Hiring support', 'tal', 1, 8, 'pooled', null, 'protect', .6, 'people'),
       t('Staff queries', 'com', 2, 8, 'pooled', null, 'protect', .8, 'people')] },
-    secretary: { title: 'Secretary to the CEO', th: 'เลขานุการผู้บริหาร', fam: 'hr', dept: 'hr', lvl: 2, salary: 30000, tasks: [
+    secretary: { title: 'Secretary to the CEO', th: 'เลขานุการผู้บริหาร', fam: 'hr', dept: 'co', lvl: 2, salary: 30000, tasks: [
       t('CEO calendar and meetings', 'pln', 2, 16, 'pooled', null, 'protect', .5, 'people', true),
       t('Correspondence and follow-ups', 'com', 2, 12, 'pooled', null, 'protect', .4, 'people'),
       t('Travel and visitors', 'pln', 1, 8, 'pooled', null, 'protect', .3, 'people', true)] },
@@ -244,7 +246,13 @@
       t('Coaching clinics', 'coa', 2, 10, 'pooled', null, 'boost', .008, 'all'),
       t('Skills tracking', 'ana', 2, 6, 'pooled', null, 'boost', .004, 'all', true),
       t('Onboarding design', 'pln', 2, 6, 'pooled', null, 'protect', .6, 'people')] },
-    it_specialist: { title: 'IT Specialist', th: 'ผู้เชี่ยวชาญด้านไอที', fam: 'hr', dept: 'hr', lvl: 3, salary: 55000, tasks: [
+    it_mgr: { title: 'IT Manager', th: 'ผู้จัดการฝ่ายไอที', fam: 'hr', dept: 'it', lvl: 5, mgr: true, salary: 90000, tasks: [
+      t('Lead the IT team', 'led', 2, 5, 'pooled', null, 'lead'),
+      t('Systems plan and budget', 'dig', 3, 8, 'pooled', null, 'boost', .012, 'all'),
+      t('Security and access', 'dig', 3, 6, 'pooled', null, 'protect', 1.5, 'compliance'),
+      t('Vendors and licences', 'neg', 2, 6, 'pooled', null, 'protect', 1, 'people'),
+      t('Systems work with Delivery', 'prb', 2, 6, 'reciprocal', 'delivery', 'boost', .01, 'delivery')] },
+    it_specialist: { title: 'IT Specialist', th: 'ผู้เชี่ยวชาญด้านไอที', fam: 'hr', dept: 'it', lvl: 3, salary: 55000, tasks: [
       t('Systems upkeep', 'dig', 3, 16, 'pooled', null, 'boost', .014, 'all'),
       t('Process automation', 'prb', 2, 10, 'pooled', null, 'boost', .01, 'all'),
       t('Data and reports', 'ana', 2, 8, 'pooled', null, 'boost', .006, 'all', true),
@@ -272,6 +280,9 @@
   };
   D.HIREABLE = ['ae', 'sr_ae', 'sales_coord', 'team_lead_sales', 'consultant', 'sr_consultant', 'pm', 'team_lead_delivery', 'cs_manager',
     'accountant', 'fin_officer', 'hr_officer', 'secretary', 'admin_it', 'ta_specialist', 'ld_specialist', 'it_specialist'];
+  /* v0.13.1: a head job can be opened too. In a department that already has a head it is a second head: it reports to the CEO and stays in that department. */
+  D.HEAD_JOBS = { sales: 'head_sales', delivery: 'head_delivery', fin: 'fin_mgr', hr: 'hr_mgr', it: 'it_mgr' };
+  D.OPEN_ORDER = ['co', 'sales', 'delivery', 'fin', 'hr', 'it'];
 
   /* starting org: [position key, template, reports to] */
   D.START_ORG = [

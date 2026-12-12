@@ -120,6 +120,7 @@
       if (!ks.length) return (node[id] = { w: BW, h: BH });
       /* v0.5.1: two or more reports with no team of their own stack in a block, four to a column; anyone with a team stands beside it */
       var leaves = ks.filter(function (k) { return !(kids[k] || []).length; }), stack = leaves.length > 1 ? leaves : [], flow = stack.length ? ks.filter(function (k) { return (kids[k] || []).length; }) : ks;
+      if (depth === 0 && stack.length) { var ord0 = ['co'].concat(D.DEPT_ORDER, ['it']); stack = stack.map(function (k, i) { return [k, i]; }).sort(function (a, b) { var x = ord0.indexOf(S.pos[a[0]].dept), y = ord0.indexOf(S.pos[b[0]].dept); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y) || a[1] - b[1]; }).map(function (a) { return a[0]; }); }
       var n = { gap: depth === 0 ? 34 : GX, vg: depth === 0 ? 46 : 12, flow: flow }, w = 0, hh = 0;
       if (stack.length) {
         var cols = Math.ceil(stack.length / 4), rows = Math.ceil(stack.length / cols);
@@ -218,11 +219,20 @@
         if (c.gridOf === id) wires += '<path d="M' + px + ' ' + py + ' V' + (py + GY / 2) + ' H' + (c.x - 8) + ' V' + (c.y + BH / 2) + ' H' + c.x + '"/>';
         else wires += '<path d="M' + px + ' ' + py + ' V' + (py + GY / 2) + ' H' + (c.x + BW / 2) + ' V' + c.y + '"/>';
       });
-      if (q.mgr === 'ceo' && q.dept !== 'exec') {
+      if (q.mgr === 'ceo' && q.dept !== 'exec' && n.gridOf !== 'ceo') {
         var dp = unit(q.dept), coh = Math.round(E.deptCoh(S, q.dept) * 100), al = Math.round(S.depts[q.dept] ? S.depts[q.dept].align : 50);
         divs += '<div class="division" style="left:' + (n.bx - 12) + 'px;top:' + (n.by - 16) + 'px;width:' + (n.w + 24) + 'px;height:' + (n.h + 30) + 'px;border-color:' + dp.color + ';background:' + dp.tint + '"><span class="dl" style="background:' + dp.color + '" title="Teamwork: work that depends on other people is worth this much more or less. Cohesion ' + coh + ', alignment ' + al + '."><b>' + esc(dp.en) + '</b>×' + E.teamMult(S, q.dept, 'reciprocal').toFixed(2) + '</span></div>';
       }
     });
+    /* v0.13.1: the CEO's own direct reports that have no team stand in a grid; the ones of one department that stand together share one frame (CEO Office, IT, ...) */
+    (function () {
+      var g = L.node.ceo && L.node.ceo.grid; if (!g) return;
+      var runs = []; g.ids.forEach(function (k, i) { var col = Math.floor(i / g.rows), d = S.pos[k].dept, last = runs[runs.length - 1]; if (last && last.d === d && last.col === col) last.ids.push(k); else runs.push({ d: d, col: col, ids: [k] }); });
+      runs.forEach(function (r) {
+        if (r.d === 'exec') return; var a = L.node[r.ids[0]], z = L.node[r.ids[r.ids.length - 1]], dp = unit(r.d);
+        divs += '<div class="division" style="left:' + (a.x - 12) + 'px;top:' + (a.y - 16) + 'px;width:' + (BW + 24) + 'px;height:' + (z.y + BH - a.y + 30) + 'px;border-color:' + dp.color + ';background:' + dp.tint + '"><span class="dl" style="background:' + dp.color + '"><b>' + esc(dp.en) + '</b>×' + E.teamMult(S, r.d, 'reciprocal').toFixed(2) + '</span></div>';
+      });
+    })();
     var nRel = 0;
     if (mode === 'rel') {
       /* who feels what about whom: the arrow starts at the person who feels it. You only see it for people you know. */
@@ -351,7 +361,7 @@
   }
   function zoomAt(f, cx, cy) {
     var z0 = UI.zoom, z1 = Math.max(MINZ, Math.min(MAXZ, z0 * f)); if (Math.abs(z1 - z0) < 1e-4) return;
-    UI.panX = cx - (cx - UI.panX) * z1 / z0; UI.panY = cy - (cy - UI.panY) * z1 / z0; UI.zoom = z1; clampPan(true); applyView();
+    UI.panX = cx - (cx - UI.panX) * z1 / z0; UI.panY = cy - (cy - UI.panY) * z1 / z0; UI.zoom = z1; UI.userView = true; clampPan(true); applyView();
   }
   U.ACT.zoom = function (d) { var cv = cvEl(); if (cv) zoomAt(+d.v, cv.clientWidth / 2, (cv.clientHeight - coverPx(cv)) / 2); };
   function fit() {
@@ -368,14 +378,15 @@
     if (x < 8 || x + w > cw - 8) UI.panX += cw / 2 - (x + w / 2);
     if (y < 8 || y + hh > ch - 8) UI.panY += Math.max(8, (ch - hh) / 2) - y;
   }
-  U.ACT.zoomFit = function () { UI.fitAll = !UI.fitAll; UI.fitted = false; render(); };
+  U.ACT.zoomFit = function () { UI.fitAll = !UI.fitAll; UI.fitted = false; UI.userView = false; render(); };
   var dragOn = null, pts = {}, pinch = null;
   function nPts() { return Object.keys(pts).length; }
   U.mountOrg = function () {
     var cv = cvEl(); if (!cv) return;
     pts = {}; pinch = null;
     var size = cv.clientWidth + 'x' + cv.clientHeight;
-    if (!UI.fitted) { UI.fitted = true; fit(); } else if (UI.fitAll && UI.cvSize && UI.cvSize !== size) fit();
+    /* v0.13: the chart is fitted when it is first opened, when the window changes size in fit-all mode, and on the fit button. A move, a hire or a new seat keeps the position and zoom the player chose. */
+    if (!UI.fitted) { UI.fitted = true; fit(); } else if (UI.fitAll && !UI.userView && UI.cvSize && UI.cvSize !== size) fit();
     UI.cvSize = size;
     /* "See on the chart" brings the seat to the middle */
     if (UI.centerOn) {
@@ -409,13 +420,13 @@
     if (pinch) {
       var k = Object.keys(pts); if (k.length < 2) return;
       var a = pts[k[0]], b = pts[k[1]], z1 = Math.max(MINZ, Math.min(MAXZ, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d)), mx = (a.x + b.x) / 2 - pinch.left, my = (a.y + b.y) / 2 - pinch.top;
-      UI.panX = mx - (pinch.cx - pinch.px) * z1 / pinch.z; UI.panY = my - (pinch.cy - pinch.py) * z1 / pinch.z; UI.zoom = z1; pinch.moved = true;
+      UI.panX = mx - (pinch.cx - pinch.px) * z1 / pinch.z; UI.panY = my - (pinch.cy - pinch.py) * z1 / pinch.z; UI.zoom = z1; UI.userView = true; pinch.moved = true;
       clampPan(true); applyView(); if (cv) cv.classList.add('drag'); return;
     }
     if (!dragOn) return;
     var dx = e.clientX - dragOn.x, dy = e.clientY - dragOn.y;
     if (!dragOn.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
-    dragOn.moved = true; UI.panX = dragOn.px + dx; UI.panY = dragOn.py + dy;
+    dragOn.moved = true; UI.userView = true; UI.panX = dragOn.px + dx; UI.panY = dragOn.py + dy;
     clampPan(); applyView(); if (cv) cv.classList.add('drag');
   });
   function endPan(e) {
@@ -428,7 +439,7 @@
   window.addEventListener('pointerup', endPan); window.addEventListener('pointercancel', endPan);
   window.addEventListener('resize', function () {
     var cv = cvEl(); if (UI.tab !== 'org' || !cv) return;
-    if (UI.fitAll) fit(); else if (UI.cvW && cv.clientWidth) UI.panX += (cv.clientWidth - UI.cvW) / 2;   /* the column that was in the middle stays there */
+    if (UI.fitAll && !UI.userView) fit(); else if (UI.cvW && cv.clientWidth) UI.panX += (cv.clientWidth - UI.cvW) / 2;   /* the column that was in the middle stays there */
     clampPan(); applyView();
   });
 
@@ -465,7 +476,7 @@
   };
   U.ACT.dropReport = function () {
     var S = U.state, d = UI.dlg, r = E.setManager(S, d.src, d.target); if (r.err) { toast(r.err); return; }
-    UI.dlg = null; UI.fitted = false; toast(r.notes && r.notes.length ? r.notes[0] : 'Moved. Nobody took it badly.'); save(); render();
+    UI.dlg = null; toast(r.notes && r.notes.length ? r.notes[0] : 'Moved. Nobody took it badly.'); save(); render();
   };
   U.ACT.dropSeat = function () { var d = UI.dlg, S = U.state; UI.dlg = { type: 'assign', pos: d.target, pid: S.pos[d.src].holder }; render(); };
 
@@ -473,18 +484,26 @@
   U.ACT.addPosAsk = function () { UI.dlg = { type: 'addPos', tpl: 'consultant', mgr: 'hd' }; render(); };
   U.CHG.dlgSet = function (v, d) { UI.dlg[d.f] = v; render(); };
   U.dialogs.addPos = function (S, d) {
-    var T = D.POS[d.tpl], mgrs = S.order.filter(function (id) { return S.pos[id].isMgr; });
-    if (mgrs.indexOf(d.mgr) < 0) d.mgr = 'ceo';
-    var l = E.locOfUnit(S, S.pos[d.mgr].dept), room = E.officeCap(S, l) - E.headAt(S, l);
-    var body = '<div class="field">Position<select data-chg="dlgSet" data-f="tpl">' + D.HIREABLE.map(function (k) { return '<option value="' + k + '"' + (d.tpl === k ? ' selected' : '') + '>' + D.POS[k].title + ' (' + D.DEPTS[D.POS[k].dept].en + ', about ' + baht(D.POS[k].salary * S.idx.pay) + ' a month)</option>'; }).join('') + '</select></div>' +
-      '<div class="field">Reports to<select data-chg="dlgSet" data-f="mgr">' + mgrs.map(function (id) { var hh = E.holder(S, id); return '<option value="' + id + '"' + (d.mgr === id ? ' selected' : '') + '>' + S.pos[id].title + (hh ? ' (' + hh.name + ')' : ' (vacant)') + (E.locOfUnit(S, S.pos[id].dept) !== 'hq' ? ' · ' + E.locName(S, 'br1') : '') + '</option>'; }).join('') + '</select></div>' +
-      (room <= 0 ? '<div class="note bad">' + esc(E.locName(S, l)) + ' has no free desk (' + E.headAt(S, l) + ' people, room for ' + E.officeCap(S, l) + '). You can squeeze in two more at a cost to morale and task odds. Beyond that you need a bigger office: Company Hub, Office and systems.</div>' : '<p class="small muted">' + esc(E.locName(S, l)) + ' has ' + room + ' free desk' + (room === 1 ? '' : 's') + '.</p>') +
+    var T = D.POS[d.tpl], mgrs = S.order.filter(function (id) { return S.pos[id].isMgr; }), headOf = E.isHeadJob13 ? E.isHeadJob13(d.tpl) : null;
+    /* v0.13.1: each time another job is picked, "Reports to" goes to the head of that job's department; the player can still change it */
+    if (E.defaultMgr13 && d.mgrFor !== d.tpl) { d.mgr = E.defaultMgr13(S, d.tpl); d.mgrFor = d.tpl; }
+    if (mgrs.indexOf(d.mgr) < 0 || headOf) d.mgr = 'ceo';
+    var dept = d.mgr !== 'ceo' ? S.pos[d.mgr].dept : T.dept, l = E.locOfUnit(S, dept), cap = E.officeCap(S, l), desks = E.desksAt13 ? E.desksAt13(S, l) : E.headAt(S, l), lim = E.deskLimit13 ? E.deskLimit13(S, l) : cap + 2, room = cap - desks;
+    function opt(k) { return '<option value="' + k + '"' + (d.tpl === k ? ' selected' : '') + '>' + D.POS[k].title + ' (about ' + baht(D.POS[k].salary * S.idx.pay) + ' a month)</option>'; }
+    var groups = E.openGroups13 ? E.openGroups13(S) : [{ dept: null, jobs: D.HIREABLE }];
+    var second = headOf && E.headSeats13(S, headOf, true).length;
+    var body = '<div class="field">Position<select data-chg="dlgSet" data-f="tpl">' + groups.map(function (g) { return g.dept ? '<optgroup label="' + esc(D.DEPTS[g.dept].en) + '">' + g.jobs.map(opt).join('') + '</optgroup>' : g.jobs.map(opt).join(''); }).join('') + '</select></div>' +
+      '<div class="field">Reports to<select data-chg="dlgSet" data-f="mgr"' + (headOf ? ' disabled' : '') + '>' + mgrs.map(function (id) { var hh = E.holder(S, id); return '<option value="' + id + '"' + (d.mgr === id ? ' selected' : '') + '>' + S.pos[id].title + (hh ? ' (' + hh.name + ')' : ' (vacant)') + (E.locOfUnit(S, S.pos[id].dept) !== 'hq' ? ' · ' + E.locName(S, 'br1') : '') + '</option>'; }).join('') + '</select></div>' +
+      (headOf ? '<div class="note' + (second ? ' bad' : '') + '">' + (second ? esc(D.DEPTS[headOf].en) + ' already has a head. A second one reports to you and stays in ' + esc(D.DEPTS[headOf].en) + '. The head who is there will take it as being passed over, and the team will be less sure whose direction counts.' : 'A head reports to you.') + '</div>' : '') +
+      (desks >= lim ? '<div class="note bad">' + esc(E.locName(S, l)) + ' has no room for another desk: ' + desks + ' desks in an office built for ' + cap + '. Move to a bigger office first: Company Hub, Office and systems.</div>'
+        : room <= 0 ? '<div class="note bad">' + esc(E.locName(S, l)) + ' is full: ' + desks + ' desks in an office built for ' + cap + '. You can squeeze in ' + (lim - desks) + ' more, and every person over ' + cap + ' crowds the room: people mind, and work suffers.</div>'
+        : '<p class="small muted">' + esc(E.locName(S, l)) + ' has room for ' + room + ' more desk' + (room === 1 ? '' : 's') + '.</p>') +
       '<h4>Tasks this position comes with</h4>' + T.tasks.map(function (t) { return '<div class="task"><span>' + esc(t.name) + '</span><small>' + D.SKILL[t.skill].en + ' / ' + D.SKILL[t.skill].th + ' level ' + t.req + ' · ' + t.hrs + ' h a week · ' + (t.with ? (t.link === 'sequential' ? 'hands over to ' : 'back and forth with ') + D.DEPTS[t.with].en : 'works alone') + '</small><span class="p small">' + (t.auto ? 'routine' : '') + '</span></div>'; }).join('') +
       '<p class="small muted" style="margin-top:8px">Tasks are generated from the position. Any task that works with another team opens a working relationship between the two people.</p>';
     return dlg('Add a position', 'Candidates arrive straight away', body, '<button class="btn" data-act="closeDlg">Cancel</button><button class="btn primary" data-act="addPosDo">Open the position</button>', true);
   };
-  U.ACT.addPosDo = function () { var S = U.state, r = E.addPosition(S, UI.dlg.tpl, UI.dlg.mgr); if (r.err) { toast(r.err); return; } UI.sel = r.id; UI.dlg = null; UI.fitted = false; U.go('org'); save(); render(); };
-  U.ACT.closePos = function (d) { var r = E.closePosition(U.state, d.pos); if (r.err) toast(r.err); else { UI.sel = null; UI.fitted = false; } save(); render(); };
+  U.ACT.addPosDo = function () { var S = U.state, r = E.addPosition(S, UI.dlg.tpl, UI.dlg.mgr); if (r.err) { toast(r.err); return; } UI.sel = r.id; UI.dlg = null; U.go('org'); save(); render(); };
+  U.ACT.closePos = function (d) { var r = E.closePosition(U.state, d.pos); if (r.err) toast(r.err); else { UI.sel = null; } save(); render(); };
   U.ACT.assignAsk = function (d) { UI.dlg = { type: 'assign', pos: d.pos, pid: null }; render(); };
   U.ACT.assignFrom = function (d) { var S = U.state, vac = S.order.filter(function (id) { return id !== 'ceo' && !S.pos[id].holder; }); if (!vac.length) { toast('There is no vacant seat to move into. Add a position first, or drag their box onto a manager in the Org Explorer.'); return; } UI.dlg = { type: 'assign', pos: vac[0], pid: d.pid, from: true }; render(); };
   U.dialogs.assign = function (S, d) {
@@ -515,7 +534,7 @@
     });
     return out;
   }
-  U.ACT.assignDo = function () { var S = U.state, r = E.assign(S, UI.dlg.pid, UI.dlg.pos); if (r.err) { toast(r.err); return; } UI.sel = UI.dlg.pos; UI.dlg = null; UI.fitted = false; if (r.mood && r.mood.text) toast(r.mood.text); save(); render(); };
+  U.ACT.assignDo = function () { var S = U.state, r = E.assign(S, UI.dlg.pid, UI.dlg.pos); if (r.err) { toast(r.err); return; } UI.sel = UI.dlg.pos; UI.dlg = null; if (r.mood && r.mood.text) toast(r.mood.text); save(); render(); };
   U.ACT.moveAsk = function (d) { UI.dlg = { type: 'move', pos: d.pos, mgr: U.state.pos[d.pos].mgr }; render(); };
   U.dialogs.move = function (S, d) {
     var q = S.pos[d.pos], sub = E.subtree(S, d.pos), mgrs = S.order.filter(function (id) { return S.pos[id].isMgr && sub.indexOf(id) < 0; }), p = E.holder(S, d.pos), nm = E.holder(S, d.mgr), hint = p ? E.moveHint(S, p, nm) : '';
@@ -523,7 +542,7 @@
       '<p class="small muted">The seat, and anyone under it, joins the new manager\'s team. People react to a move according to who they are and whom they leave. Reorganising raises uncertainty a little each time.' + (hint ? ' What you know: ' + esc(hint) + '.' : '') + '</p>';
     return dlg('Change manager', esc(q.title), body, '<button class="btn" data-act="closeDlg">Cancel</button><button class="btn primary" data-act="moveDo">Confirm</button>');
   };
-  U.ACT.moveDo = function () { var r = E.setManager(U.state, UI.dlg.pos, UI.dlg.mgr); if (r.err) { toast(r.err); return; } UI.dlg = null; UI.fitted = false; if (r.notes && r.notes.length) toast(r.notes[0]); save(); render(); };
+  U.ACT.moveDo = function () { var r = E.setManager(U.state, UI.dlg.pos, UI.dlg.mgr); if (r.err) { toast(r.err); return; } UI.dlg = null; if (r.notes && r.notes.length) toast(r.notes[0]); save(); render(); };
   U.ACT.fireAsk = function (d) { UI.dlg = { type: 'fire', pid: d.pid }; render(); };
   U.dialogs.fire = function (S, d) {
     var p = S.people[d.pid]; if (!p) return '';
