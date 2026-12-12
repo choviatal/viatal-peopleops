@@ -9,7 +9,7 @@
   var pol = E.pol, upg = E.up, ben = E.ben, locOf = E.locOf, locOfUnit = E.locOfUnit, loc = E.loc, locPeople = E.locPeople, unitOrder = E.unitOrder;
 
   function copy(o) { return o ? JSON.parse(JSON.stringify(o)) : null; }
-  function ceo(S) { return S.people.ceo; }
+  function ceo(S) { return E.me(S); }
   function ceoFactor(S, skill) { var c = ceo(S); return (.7 + .1 * sk(c, skill)) * (c.stress > 75 ? .85 : 1); }
   function xpNeed(l) { return 60 + 40 * l; }
   function addXp(S, p, skill, x) {
@@ -71,6 +71,8 @@
       case 'grieve': return { type: 'org', label: 'Investigate complaint', sub: n(b.pid) + ' about ' + n(b.pid2) };
       case 'union': return { type: 'org', label: 'Union talks', sub: 'Strike notice' };
       case 'townhall': return { type: 'org', label: 'Town hall', sub: 'Double block' };
+      case 'announce13': return { type: 'org', label: 'Short announcement', sub: 'Whole team' };
+      case 'consult13': var q13 = S.th13 ? (S.th13.polQ || []).filter(function (x) { return x.id === b.q; })[0] : null; return { type: 'org', label: 'Ask the team: ' + (q13 ? q13.label : 'a change'), sub: 'Before a change' };
       case 'embed': return { type: 'org', label: 'Write into policy: ' + D.SKILL[b.skill].practice.en, sub: s(b.skill) };
       case 'prep': return { type: 'event', label: 'Prepare for event', sub: 'Better odds' };
       case 'cont': var hb0 = S.cal[b.of], d0 = hb0 ? E.describeBlock(S, hb0) : { type: 'free', label: '' }; return { type: d0.type, label: d0.label, sub: 'second half', cont: true };
@@ -190,7 +192,7 @@
       });
       o = E.eventOdds(S, item);
       var r = rnd(S); out = r < o.odds ? 'win' : r < o.odds + .22 ? 'part' : 'lose'; fx = ev[out];
-      E.eventCast(S, item).forEach(function (c) { if (c.p && c.p.id !== 'ceo') c.p.k = clamp(c.p.k + .1, 0, 1); });
+      E.eventCast(S, item).forEach(function (c) { if (c.p && !E.isMe(S, c.p)) c.p.k = clamp(c.p.k + .1, 0, 1); });
       (item.extra || []).forEach(function (id) { var x = S.people[id]; if (!working(x)) return; addXp(S, x, ev.skill, 10 * x.potential); x.trustCeo = clamp(x.trustCeo + 2, 0, 100); if (out === 'win') x.morale = clamp(x.morale + 1.5, 0, 100); });
     }
     E.applyFx(S, fx);
@@ -337,7 +339,7 @@
   }
   /* you met someone over their manager's head: some managers mind */
   function skipUpset(S, p) {
-    var m = mgrOf(S, p); if (m.id === 'ceo' || !working(m) || m.skipWeek === S.week) return '';
+    var m = mgrOf(S, p); if (E.isMe(S, m) || !working(m) || m.skipWeek === S.week) return '';
     if (m.toldWeek === S.week) return '';
     var soft = tierOf(S, 'int') >= 2 ? .5 : 1, t = 0, mo = 0, st = 0, why = '';
     if (has(m, 'ego')) { t = -4; mo = -2; why = 'ego'; }
@@ -351,7 +353,7 @@
     if (why && m.seen.indexOf(why) < 0 && rnd(S) < .4) m.seen.push(why);
     return m.name + (why && m.seen.indexOf(why) >= 0 ? ' (' + D.TRAIT[why].en + ')' : '') + ' noticed you went over their head to see ' + p.name + (st ? ', and worries what it means.' : ', and did not like it.');
   }
-  E.skipRisk = function (S, p) { var m = mgrOf(S, p); return m.id !== 'ceo' && working(m) ? m : null; };
+  E.skipRisk = function (S, p) { var m = mgrOf(S, p); return !E.isMe(S, m) && working(m) ? m : null; };
   /* every log line written while a block plays out carries that block's icon and person */
   function applyBlock(S, b, i) { S.ctx = { ic: D.BLOCK_IC[b.t] || null, pid: b.pid || null }; try { applyBlock0(S, b, i); } finally { S.ctx = null; } }
   function applyBlock0(S, b, i) {
@@ -401,7 +403,7 @@
         if (!working(p)) { wasted(S, '1:1 partner unavailable'); break; }
         var remote = locOf(S, p) !== 'hq' && !(S.wk.visit > 0);
         var mult = (tierOf(S, 'int') >= 2 ? 1.3 : 1) * (has(p, 'ego') ? .7 : 1) * (has(p, 'private') ? .85 : 1) * ceoFactor(S, 'int') / .9 * (remote ? .75 : 1);
-        var wm = b.skip === 'with' ? mgrOf(S, p) : null; if (wm && (wm.id === 'ceo' || !working(wm))) wm = null; if (wm) mult *= .6;
+        var wm = b.skip === 'with' ? mgrOf(S, p) : null; if (wm && (E.isMe(S, wm) || !working(wm))) wm = null; if (wm) mult *= .6;
         p.trustCeo = clamp(p.trustCeo + 6 * mult, 0, 100); p.morale = clamp(p.morale + 2, 0, 100); p.k = clamp(p.k + .15, 0, 1); p.observed = true; signal(S, p.dept); p.lastOne = S.week;
         msg = '1:1 with ' + p.name + (remote ? ' by video call.' : '.');
         if (rnd(S) < (tierOf(S, 'int') >= 2 ? .85 : .6) * (wm ? .25 : 1)) { out = reveal(S, p, 1); if (out.length) msg += ' You learn: ' + revealText(p, out) + '.'; }
@@ -410,7 +412,7 @@
         if (rq) { dropBacklog(S, rq); p.trustCeo = clamp(p.trustCeo + 4, 0, 100); msg += ' Their request is answered.'; }
         if (wm) { msg += ' ' + wm.name + ' sat in, so ' + p.name.split(' ')[0] + ' kept it safe.'; p.trustMgr = clamp(p.trustMgr + 1.5, 0, 100); }
         else { var su = skipUpset(S, p); if (su) msg += ' ' + su; }
-        log(S, 'people', msg); if (!wm || rnd(S) < .3) E.talk(S, { p: p, via: 'your 1:1 with ' + p.name }); if (!wm || rnd(S) < .5) E.oneTopic(S, p, b.topic); break;
+        log(S, 'people', msg); if (!wm || rnd(S) < .3) E.talk(S, { p: p, via: 'your 1:1 with ' + p.name }); if (!wm || rnd(S) < .5 || (b.topic && (/13$/.test(b.topic.k) || b.topic.pr))) E.oneTopic(S, p, b.topic); break;
       case 'walk':
         if (b.dept === 'all') {   /* v0.9: a small office is one room: one walk sees every team at head office */
           var hqd = E.hqTeams(S), mw = [];
@@ -548,7 +550,11 @@
           people(S).forEach(function (m) { if (rnd(S) < .5) E.sawLoad(S, m); });
           log(S, 'good', 'Town hall held: people know where the company is going. Uncertainty drops.');
           E.talk(S, { all: true, via: 'the town hall' });
+          if (E.block13) E.block13(S, b);          /* v0.13: news waiting to be explained is explained here */
         }
+        break;
+      case 'announce13': case 'consult13':        /* v0.13: a short announcement; asking the team before a change */
+        if (E.block13) E.block13(S, b);
         break;
       case 'coffee':
         var grp = (b.pids || []).map(function (id) { return S.people[id]; }).filter(working);
@@ -803,10 +809,10 @@
 
     /* 6. people react */
     var bureauAt = {}, crowdAt = {};
-    E.locIds(S).forEach(function (l) { bureauAt[l] = Math.max(0, E.policyCount(S, l) - D.FREE_POLICIES); crowdAt[l] = Math.min(3, E.crowding(S, l)); });
+    E.locIds(S).forEach(function (l) { bureauAt[l] = Math.max(0, E.policyCount(S, l) - D.FREE_POLICIES); crowdAt[l] = Math.min(6, E.crowding(S, l)); });   /* v0.13.1: counts up to 6 over, not 3 */
     var notices = 0, visited = S.branch && S.week - (S.branch.lastVisit || -9) <= (S.branch.far ? 3 : 4);
     ppl.forEach(function (p) {
-      var m = mgrOf(S, p), direct = m.id === 'ceo', meff = direct ? E.ceoEff(S) : E.mgrEff(S, m), L = p.wk.load;
+      var m = mgrOf(S, p), direct = E.isMe(S, m), meff = direct ? E.ceoEff(S) : E.mgrEff(S, m), L = p.wk.load;
       var pl = locOf(S, p), away = pl !== 'hq', hy = pol(S, pl, 'hybrid'), ap = pol(S, pl, 'approvals'), ot = pol(S, pl, 'overtime'), bureau = bureauAt[pl] || 0;
       var perk = ben(S, 'meal') + ben(S, 'transport');
       var benM = ben(S, 'health') * 1.5 + ben(S, 'pf') * .6 + ben(S, 'wellness') * 1.5 + ben(S, 'leave') + perk * (p.lvl <= 2 ? .5 : .2);
@@ -873,7 +879,7 @@
       var exists = S.backlog.some(function (x) { return x.kind === 'conflict' && ((x.pid === a.id && x.pid2 === b.id) || (x.pid === b.id && x.pid2 === a.id)); });
       if (exists) return;
       var ma = mgrOf(S, a), mb = mgrOf(S, b);
-      if (ma.id === mb.id && ma.id !== 'ceo' && rnd(S) < E.mgrEff(S, ma) * .45) { S.ties[tkey(a.id, b.id)] = -15; log(S, 'people', ma.name + ' sorted out the friction between ' + a.name + ' and ' + b.name + '.'); return; }
+      if (ma.id === mb.id && !E.isMe(S, ma) && rnd(S) < E.mgrEff(S, ma) * .45) { S.ties[tkey(a.id, b.id)] = -15; log(S, 'people', ma.name + ' sorted out the friction between ' + a.name + ' and ' + b.name + '.'); return; }
       pushBacklog(S, { kind: 'conflict', pid: a.id, pid2: b.id, due: S.week + 3 });
       log(S, 'bad', a.name + ' and ' + b.name + ' are in open conflict. It needs mediation.');
     });
@@ -887,7 +893,7 @@
     S.backlog.slice().forEach(function (x) {
       if (x.due > S.week) return;
       var p = S.people[x.pid];
-      if (x.kind === 'req1on1') { if (working(p)) { p.trustCeo = clamp(p.trustCeo - 10, 0, 100); p.morale = clamp(p.morale - 5, 0, 100); if (mgrOf(S, p).id === 'ceo' && S.depts[p.dept]) S.depts[p.dept].align = clamp(S.depts[p.dept].align - 2, 0, 100); log(S, 'bad', p.name + ' asked for a 1:1 and never got one.'); } dropBacklog(S, x); }
+      if (x.kind === 'req1on1') { if (working(p)) { p.trustCeo = clamp(p.trustCeo - 10, 0, 100); p.morale = clamp(p.morale - 5, 0, 100); if (E.isMe(S, mgrOf(S, p)) && S.depts[p.dept]) S.depts[p.dept].align = clamp(S.depts[p.dept].align - 2, 0, 100); log(S, 'bad', p.name + ' asked for a 1:1 and never got one.'); } dropBacklog(S, x); }
       else if (x.kind === 'pay') { if (working(p)) { p.morale = clamp(p.morale - 7, 0, 100); p.flight = (p.flight || 0) + .02; log(S, 'bad', p.name + '\'s pay question was ignored.'); } dropBacklog(S, x); }
       else if (x.kind === 'conflict') { var p2 = S.people[x.pid2]; if (working(p) && working(p2)) { addTie(S, p.id, p2.id, -10); p.morale = clamp(p.morale - 3, 0, 100); p2.morale = clamp(p2.morale - 3, 0, 100); log(S, 'bad', 'The conflict between ' + p.name + ' and ' + p2.name + ' is getting worse.'); x.due = S.week + 3; } else dropBacklog(S, x); }
       else if (x.kind === 'retention') { if (p && p.status === 'notice') { log(S, 'bad', p.name + ' has left the company.'); depart(S, p, 'resigned'); } dropBacklog(S, x); }
@@ -905,7 +911,7 @@
     ppl = people(S);
     ppl.forEach(function (p) {
       if (!working(p) || p.status !== 'active') return;
-      var m = mgrOf(S, p), direct = m.id === 'ceo';
+      var m = mgrOf(S, p), direct = E.isMe(S, m);
       if (!findBacklog(S, 'req1on1', p.id) && S.week - (p.lastOne == null ? -9 : p.lastOne) >= 3) {
         var od = pol(S, locOf(S, p), 'opendoor') && S.wk.mand['opendoor:' + locOf(S, p)];
         var pr = direct ? .07 + (p.morale < 50 ? .12 : 0) + (p.stress > 65 ? .1 : 0) + (p.trustCeo < 40 ? .06 : 0) : .01 + (p.morale < 45 ? .1 : 0) + (p.stress > 72 ? .08 : 0);
@@ -994,6 +1000,7 @@
     if (S.week >= (S.len || 52)) { S.over = { why: S.len === 12 ? 'quarter' : 'year', week: S.week, score: E.score(S) }; log(S, 'good', S.len === 12 ? 'Your twelve weeks are complete.' : 'Year one is complete.'); return; }
     E.stressCut(S);
     S.week++;
+    if (E.leadDue13) E.leadDue13(S);          /* v0.13: orders that are ready this week start working now */
     E.planWeek(S);
   };
 
@@ -1012,7 +1019,7 @@
     var open = E.candSeats(S, c), q = S.pos[posId && open.indexOf(posId) >= 0 ? posId : open[0]]; if (!q || q.holder) return { err: 'Seat is no longer vacant' };
     if (!c.interviewed) return { err: 'Interview ' + c.person.name + ' first. Book the interview on your calendar.' };
     var hl = locOfUnit(S, q.dept);
-    if (E.headAt(S, hl) >= E.officeCap(S, hl) + 2) return { err: E.locName(S, hl) + ' is full (' + E.headAt(S, hl) + ' people, room for ' + E.officeCap(S, hl) + '). Move to a bigger office in Company Hub first.' };
+    if (E.headAt(S, hl) >= (E.deskLimit13 ? E.deskLimit13(S, hl) : E.officeCap(S, hl) + 2)) return { err: E.locName(S, hl) + ' is full (' + E.headAt(S, hl) + ' people, room for ' + E.officeCap(S, hl) + '). Move to a bigger office in Company Hub first.' };
     var fee = E.hireFee(S, c); S.cash -= fee; S.wkAcc.oneoff = (S.wkAcc.oneoff || 0) + fee;
     var p = c.person; p.salary = c.ask; p.tenure = 0; p.ramp = 4; p.hiredHere = true; p.k = .45;
     S.people[p.id] = p; S.usedNames[p.name] = 1; E.seat(S, p, q.id);
@@ -1023,7 +1030,7 @@
   };
   E.exitCost = function (S, p) { return Math.round(p.hiredHere && p.tenure <= 10 ? p.salary * .25 : p.salary * 2); };
   E.fire = function (S, pid) {
-    var p = S.people[pid]; if (!p || p.status === 'gone' || pid === 'ceo') return { err: 'Not available' };
+    var p = S.people[pid]; if (!p || p.status === 'gone' || E.isMe(S, pid)) return { err: 'Not available' };
     var cost = E.exitCost(S, p); S.cash -= cost; S.wkAcc.oneoff = (S.wkAcc.oneoff || 0) + cost;
     log(S, 'people', 'You release ' + p.name + ' (exit cost ' + money(cost) + ').');
     depart(S, p, 'released'); addUnc(S, 5); E.refreshLoads(S); S.stops = S.stops.filter(function (x) { return x !== 'left'; });
@@ -1151,6 +1158,7 @@
   E.canBuy = function (S, id, l) {
     var u = D.UPGRADE[id]; l = l || 'hq';
     if (upg(S, id, l)) return { err: 'Already installed' };
+    var on13 = E.ordered13 ? E.ordered13(S, 'up', id, l) : null; if (on13) return { err: 'On order: ready in week ' + on13.ready };
     if (u.req) for (var i = 0; i < u.req.length; i++) if (!S.upgrades[u.req[i]]) return { err: 'Needs ' + D.UPGRADE[u.req[i]].en + ' first' };
     if (u.reqPractice && tierOf(S, u.reqPractice) < 2) return { err: 'Needs the practice ' + D.SKILL[u.reqPractice].practice.en + ' (Trained)' };
     if (u.loc && (u.minOffice || 0) > loc(S, l).office) return { err: 'Needs a ' + D.OFFICES[u.minOffice].en.toLowerCase() + ' or bigger: there is no room for it here' };
@@ -1160,11 +1168,22 @@
   E.buyUpgrade = function (S, id, l) {
     l = l || 'hq'; var chk = E.canBuy(S, id, l); if (chk.err) return chk;
     var u = D.UPGRADE[id]; S.cash -= u.cost; S.wkAcc.oneoff = (S.wkAcc.oneoff || 0) + u.cost;
+    /* v0.13 lead times: paid now, working (and costing its upkeep) from the ready week; an order cannot be cancelled */
+    var lead = E.leadOf13 ? E.leadOf13(S, 'up', id) : 0, where = u.loc && l !== 'hq' ? ' at ' + E.locName(S, l) : '';
+    if (lead > 0) {
+      E.order13(S, { k: 'up', id: id, l: l, w: S.week, ready: S.week + lead, cost: u.cost });
+      log(S, 'money', 'Ordered' + where + ': ' + u.en + ' (' + money(u.cost) + '). Ready in week ' + (S.week + lead) + '; ' + money(u.upkeep) + ' a month from then.');
+      return { ok: true, ready: S.week + lead };
+    }
+    E.installUpgrade13(S, id, l);
+    log(S, 'money', 'Installed' + where + ': ' + u.en + ' (' + money(u.cost) + ', then ' + money(u.upkeep) + ' a month).');
+    return { ok: true };
+  };
+  E.installUpgrade13 = function (S, id, l) {
+    var u = D.UPGRADE[id]; l = l || 'hq';
     if (u.loc) loc(S, l).up[id] = true; else S.upgrades[id] = true;
     E.refreshLoads(S);
     if (id === 'hris') people(S).forEach(function (p) { p.k = Math.max(p.k, .5); });
-    log(S, 'money', 'Installed' + (u.loc && l !== 'hq' ? ' at ' + E.locName(S, l) : '') + ': ' + u.en + ' (' + money(u.cost) + ', then ' + money(u.upkeep) + ' a month).');
-    return { ok: true };
   };
   /* who people talk about for a vacant manager seat: visibility, not ability */
   E.buzz = function (S, posId) {
@@ -1198,9 +1217,9 @@
     unitOrder(S).forEach(function (d) { if (S.depts[d].align < 38) out.push({ sev: 'warn', text: E.unit(S, d).en + ' is drifting out of alignment.', go: 'org' }); });
     E.locIds(S).forEach(function (l) { var cr = E.crowding(S, l); if (cr > 0) out.push({ sev: 'warn', text: E.locName(S, l) + ' is ' + cr + ' over its ' + E.officeCap(S, l) + ' desks: morale and task odds suffer.', go: 'company-hub' }); });
     if (S.branch && S.week - (S.branch.lastVisit || S.branch.opened) > (S.branch.far ? 4 : 6)) out.push({ sev: 'warn', text: 'You have not visited ' + S.branch.en + ' for ' + (S.week - (S.branch.lastVisit || S.branch.opened)) + ' weeks: their trust in you is fading.', go: 'calendar' });
-    people(S).forEach(function (p) { if (E.knows(S, p) && E.shownStress(S, p) > 80) out.push({ sev: 'warn', text: p.name + ' is close to burnout.', go: 'directory' }); if (p.sick > 0 && p.offWhy === 'start') out.push({ sev: 'info', text: p.name + ' starts next week.', go: 'org' }); else if (p.sick > 0) out.push({ sev: 'warn', text: p.name + (p.offWhy === 'family' ? ' is away this week: a family emergency.' : p.offWhy === 'rest' ? ' is at home resting this week.' : ' is off sick this week.'), go: 'org' }); });
+    people(S).forEach(function (p) { if (E.knows(S, p) && E.shownStress(S, p) > 80) out.push({ sev: 'warn', text: p.name + ' is close to burnout.', go: 'directory' }); if (p.sick > 0 && p.offWhy === 'start') out.push({ sev: 'info', text: p.name + (p.startW13 ? ' starts in week ' + p.startW13 + '.' : ' starts next week.'), go: 'org' }); else if (p.sick > 0) out.push({ sev: 'warn', text: p.name + (p.offWhy === 'family' ? ' is away this week: a family emergency.' : p.offWhy === 'rest' ? ' is at home resting this week.' : ' is off sick this week.'), go: 'org' }); });
     var own = E.ownPlanned(S); D.CEO_TASKS.forEach(function (ct) { if (own[ct.id] < ct.need) out.push({ sev: 'warn', text: 'Own work short this week: ' + ct.name + ' (' + own[ct.id] + ' of ' + ct.need + ' blocks).', go: 'calendar' }); });
-    if (S.people.ceo.stress > 75) out.push({ sev: 'warn', text: 'You are exhausted: everything you do personally works less well. Leave free blocks.', go: 'calendar' });
+    if (E.me(S).stress > 75) out.push({ sev: 'warn', text: 'You are exhausted: everything you do personally works less well. Leave free blocks.', go: 'calendar' });
     if (S.meters.compliance > 60) out.push({ sev: 'warn', text: 'Compliance risk is high: expect inspections to go badly.', go: 'org' });
     if (S.strike > 0) out.push({ sev: 'bad', text: 'Strike this week: Sales and Delivery are not working.', go: 'results' });
     return out;

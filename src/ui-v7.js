@@ -85,7 +85,7 @@
       (t ? '<div class="note">A contract job draws fewer and weaker candidates, and carries no benefits cost. It ends on its date unless someone acts: a good HR person reminds you a month before.</div>' : '');
     return out.replace('<h4>Tasks this position comes with</h4>', f + '<h4>Tasks this position comes with</h4>');
   };
-  U.ACT.addPosDo = function () { var S = U.state, r = E.addPosition(S, UI.dlg.tpl, UI.dlg.mgr, UI.dlg.term ? +UI.dlg.term : null); if (r.err) { toast(r.err); return; } UI.sel = r.id; UI.dlg = null; UI.fitted = false; U.go('org'); save(); render(); };
+  U.ACT.addPosDo = function () { var S = U.state, r = E.addPosition(S, UI.dlg.tpl, UI.dlg.mgr, UI.dlg.term ? +UI.dlg.term : null); if (r.err) { toast(r.err); return; } UI.sel = r.id; UI.dlg = null; U.go('org'); save(); render(); };
   var recruit75 = U.views.recruit;
   U.views.recruit = function (S) {
     var out = recruit75(S), ops = E.openings(S); if (!ops.length) return out;

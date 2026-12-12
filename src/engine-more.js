@@ -8,7 +8,7 @@
   var E = root.PO || require('./engine-core.js');
   var clamp = E.clamp, rnd = E.rnd, ri = E.ri, pick = E.pick, tie = E.tie, log = E.log, has = E.has, sk = E.sk, working = E.working, people = E.people, money = E.money;
   var posOf = E.posOf, holder = E.holder, mgrOf = E.mgrOf;
-  function ceo(S) { return S.people.ceo; }
+  function ceo(S) { return E.me(S); }
   function copy(o) { return o ? JSON.parse(JSON.stringify(o)) : null; }
   function bump(p, k, v) { p[k] = clamp(p[k] + v, 0, 100); }
   function pl(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
@@ -19,7 +19,7 @@
   /* ---------- putting a problem right: hand it to someone, or spend one of your own blocks ---------- */
   E.fixPending = function (S, n) {
     var f = (S.fixes || []).filter(function (x) { return x.n === n; })[0]; if (f) return { owner: f.owner };
-    for (var i = 0; i < 20; i++) if (S.cal[i] && S.cal[i].t === 'fix' && S.cal[i].n === n) return { owner: 'ceo', at: i };
+    for (var i = 0; i < 20; i++) if (S.cal[i] && S.cal[i].t === 'fix' && S.cal[i].n === n) return { owner: E.meId(S), at: i };
     return null;
   };
   E.fixable = function (S, e, loose) {
@@ -30,7 +30,7 @@
   var FIX_SKILLS = { people: ['erl', 'int', 'cfm', 'led', 'coa'], work: ['pln', 'prb', 'pjm', 'led'], money: ['fin', 'acc', 'neg', 'cus'] };
   E.fixKind = function (e) { return e.amt || e.kind === 'penalty' || e.kind === 'lostwork' ? 'money' : e.kind === 'tasks' || (e.dept && !e.pid) ? 'work' : 'people'; };
   E.fixOdds = function (S, p, e) {
-    var me = p.id === 'ceo', rel = 0, q = posOf(S, p);
+    var me = E.isMe(S, p), rel = 0, q = posOf(S, p);
     FIX_SKILLS[E.fixKind(e || {})].forEach(function (s) { rel = Math.max(rel, sk(p, s)); });
     var x = .24 + .11 * rel + .03 * sk(p, 'prb') + (me ? .08 : 0) + E.tierBonus(S, 'prb', .05, .08);
     if (!me && e) { if (e.dept && e.dept === p.dept) x += .08; var t1 = S.people[e.pid]; if (t1 && t1.id !== p.id && mgrOf(S, t1).id === p.id) x += .08; if (q && q.isMgr) x += .03; }
@@ -39,8 +39,8 @@
     return clamp(x, .15, .93);
   };
   function fixApply(S, e, who, ok) {
-    var nm = who.id === 'ceo' ? 'You' : who.name, sh = E.short(e.x), bits = [], back;
-    if (!ok) { e.tried = (e.tried || 0) + 1; log(S, 'info', nm + ' tried and could not put it right: ' + sh + '.', { ic: 'check', pid: who.id === 'ceo' ? null : who.id }); return false; }
+    var nm = E.isMe(S, who) ? 'You' : who.name, sh = E.short(e.x), bits = [], back;
+    if (!ok) { e.tried = (e.tried || 0) + 1; log(S, 'info', nm + ' tried and could not put it right: ' + sh + '.', { ic: 'check', pid: E.isMe(S, who) ? null : who.id }); return false; }
     e.fixed = S.week;
     [e.pid, e.pid2].forEach(function (id) { var p = S.people[id]; if (!working(p) || p.id === who.id) return; bump(p, 'morale', 4); bump(p, 'trustCeo', 3); bump(p, 'stress', -4); });
     if (e.pid && e.pid2 && working(S.people[e.pid]) && working(S.people[e.pid2])) E.addTie(S, e.pid, e.pid2, 8);
@@ -51,14 +51,14 @@
     }
     if (e.kind === 'penalty' || /complaint|compliance/i.test(e.x)) S.meters.compliance = clamp(S.meters.compliance - 3, 0, 100);
     if (/client/i.test(e.x)) S.meters.sat = clamp(S.meters.sat + 3, 0, 100);
-    if (who.id !== 'ceo') bump(who, 'trustCeo', 2);
-    log(S, 'good', nm + ' put it right: ' + sh + (bits.length ? ' (' + bits.join(', ') + ')' : '') + '.', { ic: 'check', pid: who.id === 'ceo' ? null : who.id });
+    if (!E.isMe(S, who)) bump(who, 'trustCeo', 2);
+    log(S, 'good', nm + ' put it right: ' + sh + (bits.length ? ' (' + bits.join(', ') + ')' : '') + '.', { ic: 'check', pid: E.isMe(S, who) ? null : who.id });
     return true;
   }
   E.fixAssign = function (S, n, pid) {
     var e = E.entry(S, n), p = S.people[pid];
     if (!E.fixable(S, e)) return { err: 'That one is closed or already in hand' };
-    if (!working(p) || pid === 'ceo') return { err: 'Not available' };
+    if (!working(p) || E.isMe(S, pid)) return { err: 'Not available' };
     S.fixes.push({ n: n, owner: pid, w: S.week }); E.refreshLoads(S);
     log(S, 'people', p.name + ' takes on putting right: ' + E.short(e.x) + '.', { ic: 'check', pid: pid });
     return { ok: true };
@@ -216,7 +216,7 @@
   E.teamOf = function (S, p) {
     var q = posOf(S, p), ids = {};
     if (!q) return ids;
-    (q.isMgr ? E.subtree(S, q.id) : E.reportsOf(S, q.mgr)).forEach(function (id) { var h = holder(S, id); if (h && h.id !== p.id && h.id !== 'ceo') ids[h.id] = 1; });
+    (q.isMgr ? E.subtree(S, q.id) : E.reportsOf(S, q.mgr)).forEach(function (id) { var h = holder(S, id); if (h && h.id !== p.id && !E.isMe(S, h)) ids[h.id] = 1; });
     return ids;
   };
   /* what you could put on the table: a dashboard figure, a recent line about them or their team, a recent event */
@@ -237,7 +237,7 @@
     if (!topic || !working(p)) return;
     var m = { ic: 'one', pid: p.id }, e, sh;
     if (topic.k === 'dash') {
-      if (has(p, 'krengjai') && p.trustCeo < 55) { log(S, 'insight', 'On ' + String(D.FOCUS_NAME[topic.v]).toLowerCase() + ', ' + p.name + ' says everything is fine. You are not sure it is.', m); return; }
+      if (has(p, 'krengjai') && (E.jInterOf13 ? E.jInterOf13(p) : p.trustCeo) < 55) { log(S, 'insight', 'On ' + String(D.FOCUS_NAME[topic.v]).toLowerCase() + ', ' + p.name + ' says everything is fine. You are not sure it is.', m); return; }
       var x = E.insightOn(S, topic.v, { p: p }); if (!x) return;
       S.insights.push({ w: S.week, key: topic.v, x: x, via: 'your 1:1 with ' + p.name }); if (S.insights.length > 60) S.insights.shift();
       log(S, 'insight', D.FOCUS_NAME[topic.v] + ', from ' + p.name + ': ' + x, m); return;
@@ -287,7 +287,7 @@
   E.takeover = function (S, posId, why, base) {
     var q = S.pos[posId]; if (!q || q.holder || !q.tasks.length) return null;
     var pool = {}, by = {}, taken = 0;
-    function addP(p, w) { if (p && p.id !== 'ceo' && working(p) && p.status === 'active') pool[p.id] = Math.max(pool[p.id] || 0, w); }
+    function addP(p, w) { if (p && !E.isMe(S, p) && working(p) && p.status === 'active') pool[p.id] = Math.max(pool[p.id] || 0, w); }
     E.reportsOf(S, q.mgr).forEach(function (id) { if (id !== posId) addP(holder(S, id), 0); });
     addP(holder(S, q.mgr), .15);
     E.reportsOf(S, posId).forEach(function (id) { addP(holder(S, id), .05); });
@@ -295,7 +295,7 @@
       if (t.cover) return;
       var local = {}, k, c = E.contactOf(S, q, t), best = null;
       for (k in pool) local[k] = pool[k];
-      if (c && c.id !== 'ceo' && working(c) && c.status === 'active') local[c.id] = Math.max(local[c.id] || 0, .05);
+      if (c && !E.isMe(S, c) && working(c) && c.status === 'active') local[c.id] = Math.max(local[c.id] || 0, .05);
       for (k in local) {
         var p = S.people[k], L = E.loadOf(S, p), fit = sk(p, t.skill) - t.req;
         var will = base + local[k] + (has(p, 'carrier') ? .3 : 0) + (has(p, 'dedicated') ? .2 : 0) + (has(p, 'krengjai') ? .3 : 0) + (has(p, 'gogetter') ? .15 : 0)
@@ -318,7 +318,7 @@
     return { lvl: sk(p, f.task.skill), req: f.task.req + (f.task.skill === 'dig' ? S.digitalBar : 0), skill: f.task.skill };
   };
   E.assignTasks = function (S, taskIds, pids) {
-    pids = (pids || []).filter(function (id) { return id !== 'ceo' && working(S.people[id]); });
+    pids = (pids || []).filter(function (id) { return !E.isMe(S, id) && working(S.people[id]); });
     if (!pids.length) return { err: 'Pick at least one person' };
     var seen = {}, n = 0, first = null, notes = [];
     (taskIds || []).forEach(function (tid) {

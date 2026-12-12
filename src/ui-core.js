@@ -53,7 +53,15 @@
     home: '<path d="M4 11l8-7 8 7M6 9.500V20h12V9.500M10 20v-6h4v6"/>', cpu: '<rect x="6.500" y="6.500" width="11" height="11" rx="2"/><path d="M10 10h4v4h-4zM9 3.500v3M15 3.500v3M9 17.500v3M15 17.500v3M3.500 9h3M3.500 15h3M17.500 9h3M17.500 15h3"/>',
     building: '<path d="M4 21V6l8-3 8 3v15"/><path d="M9 21v-5h6v5M8 9h2M14 9h2M8 13h2M14 13h2"/>', list: '<path d="M8 6h13M8 12h13M8 18h13M3.500 6h.010M3.500 12h.010M3.500 18h.010"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
     bulb: '<path d="M9 17h6M10 20.500h4M8.500 14a6 6 0 117 0c-.700.600-1 1.300-1 2.200V17h-5v-.800c0-.900-.300-1.600-1-2.200z"/>', drop: '<path d="M12 3.500s6 6.200 6 10.500a6 6 0 01-12 0c0-4.300 6-10.500 6-10.500z"/>', flag: '<path d="M5 21V4M5 4.500h11l-2 4 2 4H5"/>',
-    play: '<path d="M7 4.500v15l12-7.500z"/>', swap: '<path d="M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4"/>', stamp: '<path d="M8 14c0-2 1.500-2.500 1.500-5a2.500 2.500 0 015 0c0 2.500 1.500 3 1.500 5M5 14h14v4H5zM5 21h14"/>'
+    play: '<path d="M7 4.500v15l12-7.500z"/>', swap: '<path d="M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4"/>', stamp: '<path d="M8 14c0-2 1.500-2.500 1.500-5a2.500 2.500 0 015 0c0 2.500 1.500 3 1.500 5M5 14h14v4H5zM5 21h14"/>',
+    /* v0.13 (Build 9): the hidden people engine. One glyph each, none shared with another meaning. */
+    target13: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 12l8-8M17 4h3v3"/>',
+    promise13: '<path d="M7 4h10v16l-5-3.500L7 20z"/><path d="M9.800 9.500l1.700 1.700 3-3.200"/>',
+    ask13: '<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-4 3.500V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M10 9.200a2 2 0 1 1 3 1.700c-.600.400-1 .800-1 1.600M12 14.300v.010"/>',
+    complain13: '<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-4 3.500V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M12 8v4M12 14.300v.010"/>',
+    hint13: '<circle cx="12" cy="12" r="8.500"/><path d="M15.500 8.500l-2 5-5 2 2-5z"/>',
+    announce13: '<path d="M4 10v4h3l6 4V6l-6 4z"/><path d="M17 9.500a3.500 3.500 0 0 1 0 5"/>',
+    order13: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>'
   };
   U.IC = IC;
   U.icons10 = function () { var P = window.PO_ICONS; if (P) Object.keys(P.map).forEach(function (k) { IC[k] = P.shared[P.map[k]]; }); };   /* v0.10: one icon set with the HRIS */

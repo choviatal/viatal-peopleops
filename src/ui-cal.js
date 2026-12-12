@@ -301,7 +301,8 @@
     var team = tp.team.length ? '<h4>In their team</h4><div class="rows">' + tp.team.map(function (x) { return trow(x, x.tone === 'bad' ? 'warn' : 'people'); }).join('') + '</div>' : '';
     var evs = tp.events.length ? '<h4>A recent event</h4><div class="rows">' + tp.events.map(function (x) { return trow(x, 'flag'); }).join('') + '</div>' : '';
     var grow = '<button class="row' + (on('grow', 'grow') ? ' sel' : '') + '" data-act="pickTopic" data-k="grow" data-v="grow" data-label="Develop yourself"><span class="f-ic">' + ico(IC.review, 15) + '</span><span class="row-m"><b>Develop yourself</b><small>Ask them to take their own growth in hand. They may, or may not.</small></span></button>';
-    return often + '<h4>Talk about</h4><div class="rows"><button class="row' + (!cur ? ' sel' : '') + '" data-act="pickTopic" data-k=""><span class="f-ic">' + ico(IC.one, 15) + '</span><span class="row-m"><b>Nothing special</b><small>Trust, and you learn who they are</small></span></button>' + grow + '</div>' + dash + own + team + evs;
+    if (U.one13) return U.one13(S, P, p, tp, often);   /* v0.13.1: the 1:1 window is laid out in ui-people13.js */
+    return often + '<h4>Talk about</h4><div class="rows"><button class="row' + (!cur ? ' sel' : '') + '" data-act="pickTopic" data-k=""><span class="f-ic">' + ico(IC.one, 15) + '</span><span class="row-m"><b>Nothing special</b><small>Trust, and you learn who they are</small></span></button>' + grow + '</div>' + (U.topics13 ? U.topics13(S, P, p) : '') + dash + own + team + evs;
   }
   function detailCore(S, P) {
     var k = P.k, c = S.people.ceo;
@@ -354,7 +355,7 @@
       var grid = picks(S).map(function (g) {
         return '<h4>' + g.grp + '</h4><div class="pick-grid">' + g.items.map(function (it) { return '<button class="pick" style="border-left-color:' + D.BLOCK_TYPES[g.type].color + '" data-act="pickAct" data-k="' + it.k + '">' + ico(IC[it.ic] || IC.cal, 17) + '<span>' + esc(it.label) + '<small>' + esc(it.sub) + '</small></span></button>'; }).join('') + '</div>';
       }).join('');
-      var bl = S.backlog.filter(function (x) { return x.kind !== 'support'; }).map(function (x) { return '<button class="pick" style="border-left-color:var(--gap)" data-act="pickBacklog" data-id="' + x.id + '">' + ico(IC.clock, 17) + '<span>' + esc(E.backlogTitle(S, x)) + '<small>Due week ' + x.due + '</small></span></button>'; }).join('');
+      var bl = S.backlog.filter(function (x) { return x.kind !== 'support' && !(E.ASK13 && E.ASK13[x.kind]); }).map(function (x) { return '<button class="pick" style="border-left-color:var(--gap)" data-act="pickBacklog" data-id="' + x.id + '">' + ico(IC.clock, 17) + '<span>' + esc(E.backlogTitle(S, x)) + '<small>Due week ' + x.due + '</small></span></button>'; }).join('');
       var evs = S.inbox.filter(function (x) { return !x.done && x.mode !== 'skip' && E.prepCount(S, x) < 2; }).map(function (x) { return '<button class="pick" style="border-left-color:var(--gap)" data-act="pickPrep" data-id="' + x.id + '">' + ico(IC.review, 17) + '<span>Prepare: ' + esc(D.EVENT[x.ev].title) + '<small>Better odds</small></span></button>'; }).join('');
       body = trail + (bl || evs ? '<h4>Waiting on you</h4><div class="pick-grid">' + bl + evs + '</div>' : '') + (P.i == null && U.presetsHtml ? U.presetsHtml(S) : '') + grid;
       foot = '<button class="btn" data-act="closeDlg">Cancel</button>';
@@ -418,7 +419,7 @@
       grid += '<span class="th-t">' + D.SLOTS[s] + '</span>';
       for (var d = 0; d < 5; d++) {
         var i = d * 4 + s, b = S.cal[i], ds = E.describeBlock(S, b), past = i < min, hd = E.headOf(S, i), hb = S.cal[hd], lock = past || (b && b.t === 'event'), cont = b && b.t === 'cont';
-        var cls = 'blk ' + ds.type + (past ? ' past' : '') + (cont ? ' cont' : '') + (b && !cont && E.spanOf(b) === 2 ? ' dbl' : ''), label = esc(ds.label), sub = esc(b ? ds.sub : (past ? '' : '+ add')), dis = lock, bi = b && !cont ? (U.blockIc ? U.blockIc(b) : D.BLOCK_IC[b.t]) : null;
+        var cls = 'blk ' + ds.type + (past ? ' past' : '') + (cont ? ' cont' : '') + (b && !cont && E.spanOf(b) === 2 ? ' dbl' : '') + (String(ds.label).length > 34 ? ' t-xl' : String(ds.label).length > 22 ? ' t-l' : ''), label = esc(ds.label), sub = esc(b ? ds.sub : (past ? '' : '+ add')), dis = lock, bi = b && !cont ? (U.blockIc ? U.blockIc(b) : D.BLOCK_IC[b.t]) : null;
         if (P) {
           var st = map[i]; dis = false;
           if (moving && hd === P.from) { cls += ' pl-src'; sub = 'Moving this'; dis = true; }
@@ -473,7 +474,7 @@
           : '<div class="note bad">If nobody goes: ' + esc(E.fxText(ev.lose) || 'nothing happens') + '.</div>') + '</div>';
     }).join('') || '<div class="empty">No events this week.</div>';
     var probsSide = S.diag.filter(function (x) { return !x.done; }).map(function (x) { return '<div class="bl-card"><h4>' + esc({ revenue: 'The company is losing money', tasks: 'Too many tasks fail', people: 'Morale is falling' }[x.kind]) + '</h4><p>' + (x.clues.length ? esc(x.clues[x.clues.length - 1]) : 'You do not know why yet.') + ' ' + Math.round(x.prog * 100) + '% worked out' + (x.owner !== 'ceo' && S.people[x.owner] ? ', by ' + esc(S.people[x.owner].name) : '') + '.</p><div class="bl-act">' + (x.owner === 'ceo' ? '<button class="btn small primary" data-act="book" data-t="diag" data-id="' + x.id + '">Dig in myself</button>' : '') + '<button class="btn small" data-act="diagAsk" data-id="' + x.id + '">Assign to…</button></div></div>'; }).join('');
-    var bl = U.decisionsHtml(S) + S.backlog.filter(function (x) { return x.kind !== 'support'; }).sort(function (a, b2) { return a.due - b2.due; }).map(function (x) {
+    var bl = U.decisionsHtml(S) + S.backlog.filter(function (x) { return x.kind !== 'support' && !(E.ASK13 && E.ASK13[x.kind]); }).sort(function (a, b2) { return a.due - b2.due; }).map(function (x) {
       var planned = E.backlogPlanned(S, x), need = x.kind === 'union' ? x.blocks - x.done : 1, due = x.due <= S.week;
       var extra = x.kind === 'union' ? U.oddsHtml(E.unionOdds(S, { done: x.done + planned, blocks: x.blocks }), 'Chance the talks settle it') : '';
       return '<div class="bl-card' + (due ? ' due' : '') + '"><h4>' + esc(E.backlogTitle(S, x)) + '</h4><p>' + backlogWhy(S, x) + '</p>' + extra + '<div class="bl-act"><span class="pill ' + (due ? 'bad' : 'mixed') + '">' + (due ? 'Due this week' : 'Due week ' + x.due) + '</span>' +

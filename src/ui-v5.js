@@ -45,7 +45,7 @@
   /* ---------- the one list: Warning, Problem, People, Activity ---------- */
   var VIEWS = [['warning', 'Warning', 'warn'], ['problem', 'Problem', 'problem'], ['people', 'People', 'people'], ['activity', 'Activity', 'activity']];
   U.LOG_VIEWS = VIEWS;
-  function needBlock(S, x) { return x.kind !== 'support' && x.kind !== 'payroll' && E.backlogPlanned(S, x) < (x.kind === 'union' ? x.blocks - x.done : 1); }
+  function needBlock(S, x) { return x.kind !== 'support' && x.kind !== 'payroll' && !(E.ASK13 && E.ASK13[x.kind]) && E.backlogPlanned(S, x) < (x.kind === 'union' ? x.blocks - x.done : 1); }
   function viewOf(f) { return f.t === 'bad' ? (f.nofix ? (f.pid ? 'people' : 'activity') : 'problem') : f.t === 'people' || f.t === 'team' || f.t === 'move' ? 'people' : 'activity'; }
   function warnHtml(S, W) {
     var rows = W.alerts.map(function (a) {
@@ -69,7 +69,7 @@
     return chips + (list.length ? '<ul class="feed">' + list.map(U.feedLi).join('') + '</ul>' : '<div class="empty">' + (mvOnly ? 'Nobody has joined, left or moved yet.' : 'Nothing yet.') + '</div>');
   }
   function viewTabs(S, cur, act, W) {
-    var n = { warning: W.alerts.length + (W.warn9 ? W.warn9.length : 0) + S.backlog.filter(function (x) { return x.kind === 'support'; }).length + (S.payrun && !S.payrun.approved && !S.payrun.checked ? 1 : 0), problem: W.problems.n };
+    var n = { warning: W.alerts.length + (W.warn9 ? W.warn9.length : 0) + S.backlog.filter(function (x) { return x.kind === 'support' || (E.ASK13 && E.ASK13[x.kind]); }).length + (S.payrun && !S.payrun.approved && !S.payrun.checked ? 1 : 0), problem: W.problems.n };
     return '<div class="lv-tabs" role="tablist">' + VIEWS.map(function (v) {
       return '<button role="tab" data-act="' + act + '" data-v="' + v[0] + '" aria-selected="' + (cur === v[0]) + '" data-tip="' + v[1] + '" aria-label="' + v[1] + '">' + ico(IC[v[2]], 17) + '<small>' + v[1] + '</small>' + (n[v[0]] ? '<i class="n">' + n[v[0]] + '</i>' : '') + '</button>';
     }).join('') + '</div>';
@@ -108,6 +108,7 @@
       '<button class="side-item" data-act="newAsk" data-tip="New game" aria-label="New game">' + ico(IC.refresh, 20) + '</button></div></nav>' +
       '<div class="main"><header class="top"><div class="org-pick"><b>' + esc(D.COMPANY.en) + '</b></div>' +
       '<div class="clock"><span class="wk">Week ' + S.week + '<span class="muted small"> of ' + E.lenOf(S) + '</span></span></div>' + (U.clockChip ? U.clockChip(S) : '') + '<span class="top-gap"></span>' + cash +
+      '<span class="spdsw" role="radiogroup" aria-label="Speed" data-v="' + UI.speed + '" data-tip="Speed">' + [1, 2, 4].map(function (v) { return '<button role="radio" data-act="speed" data-v="' + v + '" aria-checked="' + (UI.speed === v) + '" aria-label="Speed ' + v + ' times">' + v + '×</button>'; }).join('') + '<i aria-hidden="true"></i></span>' +
       '<button class="spd" data-act="speedNext" data-tip="Speed. Tap to change." aria-label="Speed ' + UI.speed + ' times">' + ico(IC.speed, 13) + UI.speed + '×</button>' +
       tb('auto', 'loop', 'Auto', 'Auto-run: week after week until something needs you', 'auto', UI.auto) + runBtn +
       '<button class="tb bellb" data-act="bell" data-tip="Warnings, problems, people, activity" aria-label="What needs you" aria-pressed="' + UI.bell + '">' + ico(IC.bell, 18) + '<small>Alerts</small>' + (W.n ? '<span class="badge">' + W.n + '</span>' : '') + '</button></header>' +

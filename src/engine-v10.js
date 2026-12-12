@@ -351,7 +351,11 @@
   var hire10s = E.hire;
   E.hire = function (S) {
     var r = hire10s.apply(this, arguments);
-    if (r && r.ok && !S.legacy9) { var p = S.people[r.pid]; if (p) { p.sick = Math.max(p.sick || 0, 1); p.offWhy = 'start'; E.refreshLoads(S); E.log(S, 'info', p.name + ' starts in week ' + (S.week + 1) + '.', { ic: 'userplus', pid: p.id }); } }
+    if (r && r.ok && !S.legacy9) { var p = S.people[r.pid]; if (p) {
+      /* v0.13 lead times: the first day follows the notice at their old job. Staff 1 week, senior 1 to 3, manager 2 to 4 (game random generator) */
+      var q13 = E.posOf(S, p), wk13 = E.hireLead13 ? E.hireLead13(S, q13 ? q13.lvl : p.lvl) : 1;
+      p.sick = Math.max(p.sick || 0, wk13); p.offWhy = 'start'; p.startW13 = S.week + p.sick; p.offerW13 = S.week; E.refreshLoads(S);
+      E.log(S, 'info', p.name + ' starts in week ' + p.startW13 + (wk13 > 1 ? ', after ' + wk13 + ' weeks of notice at their old job.' : '.'), { ic: 'userplus', pid: p.id }); } }
     return r;
   };
 
@@ -397,7 +401,7 @@
   E.describeBlock = function (S, b) { if (b && b.t === 'own' && b.task === 'network') return { type: 'own', label: 'Networking and outreach', sub: 'Own work' }; return describe10.apply(this, arguments); };
   E.ownNet10 = function (S, n) {
     var out = { blocks: n || 0, lead: 0, cand: 0, away: 0 }; if (!n) return out;
-    var c = S.people.ceo, L = E.sk(c, 'cus'), p = E.clamp(.3 + .08 * (L - 2) - (c.stress > 75 ? .06 : 0), .12, .7), wins = 0, name = '';
+    var c = E.me(S), L = E.sk(c, 'cus'), p = E.clamp(.3 + .08 * (L - 2) - (c.stress > 75 ? .06 : 0), .12, .7), wins = 0, name = '';
     for (var i = 0; i < Math.min(n, 2); i++) if (E.rnd(S) < p) wins++;
     if (wins && E.prospect10 && S.clients && S.clients.filter(function (k) { return k.st === 'lead' || k.st === 'proposal'; }).length < 6) { var pl = E.prospect10(S, 'lead'); S.clients.push(pl); out.lead = 1; name = pl.name; }
     S.netCand10 = 1; out.cand = 1;

@@ -1,18 +1,24 @@
-/* Builds People Ops from src/.
-   node build.js            -> dist/people-ops-v0.10.html   the offline single file (v0.10: device login and device admin), unchanged
+/* Builds People Ops.
+   node build.js            -> dist/people-ops-v0.10.html   the offline single file (v0.10: device login and device admin), unchanged.
+                               Since v0.13 it is built from offline-v0.10/, its own frozen copy of the v0.10 files: the live game in src/ moves on, the offline file never changes.
    node build.js online     -> public/ (sign-in pages, no game code) and bundles/ (game and admin code, sent only after sign-in)
    PO_SRC and PO_OUT build a backup copy of the offline file for a before-and-after check. */
 'use strict';
 var fs = require('fs'), path = require('path');
-var SRC = process.env.PO_SRC ? path.resolve(process.env.PO_SRC) : path.join(__dirname, 'src'), OUT = process.env.PO_OUT ? path.resolve(process.env.PO_OUT) : path.join(__dirname, 'dist', 'people-ops-v0.10.html');
+var OFFLINE_BUILD = process.argv[2] !== 'online';
+var SRC = process.env.PO_SRC ? path.resolve(process.env.PO_SRC) : path.join(__dirname, OFFLINE_BUILD ? 'offline-v0.10' : 'src'), OUT = process.env.PO_OUT ? path.resolve(process.env.PO_OUT) : path.join(__dirname, 'dist', 'people-ops-v0.10.html');
 function rd(f) { if (process.env.PO_SRC && !fs.existsSync(path.join(SRC, f))) return ''; return fs.readFileSync(path.join(SRC, f), 'utf8'); }   /* an older backup may lack a newer file */
 var CORE = ['icons.js', 'data.js', 'engine-core.js', 'engine-week.js', 'engine-hub.js', 'engine-insight.js', 'engine-more.js', 'engine-v5.js', 'engine-v6.js', 'engine-v7.js', 'engine-v8.js', 'engine-v9.js', 'engine-v10.js', 'ui-core.js', 'ui-cal.js', 'ui-views.js', 'ui-hub.js', 'ui-more.js', 'ui-v5.js', 'ui-v6.js', 'ui-v7.js', 'ui-v8.js', 'ui-v9.js', 'ui-v10.js'];
 var OFFLINE = CORE.concat(['ui-gate10.js', 'ui-v10b.js']);
+/* v0.13 (Build 9): the live game's own rule files, right after the v0.10 rules and before the screens. The offline list never gets them. */
+var ENGINE13 = ['engine-lead.js', 'engine-theory.js', 'engine-people13.js', 'engine-report13.js', 'engine-org13.js'].filter(function (f) { return fs.existsSync(path.join(__dirname, 'src', f)); });
+var UI13 = ['ui-people13.js'].filter(function (f) { return fs.existsSync(path.join(__dirname, 'src', f)); });
+var LIVE = CORE.slice(0, CORE.indexOf('engine-v10.js') + 1).concat(ENGINE13, CORE.slice(CORE.indexOf('engine-v10.js') + 1));
 /* v0.12 (Build 8): the living office, the window shell, the new dashboard and the calendar palette. Online lists only: the offline file never gets them. */
 var V12 = ['report12.js', 'office-scene.js', 'ui-shell12.js', 'ui-dash12.js', 'ui-cal12.js'];
-var ONLINE_GAME = CORE.concat(['ui-v10b.js', 'online-common.js']).concat(V12).concat(['online-play.js']);
-var ONLINE_ADMIN = CORE.concat(['ui-v10b.js', 'online-common.js', 'report12.js', 'online-admin.js']);
-var ONLINE_PITCH = CORE.concat(['ui-v10b.js', 'online-common.js']).concat(V12).concat(['online-pitch.js']);
+var ONLINE_GAME = LIVE.concat(['ui-v10b.js', 'online-common.js']).concat(V12, UI13).concat(['online-play.js']);
+var ONLINE_ADMIN = LIVE.concat(['ui-v10b.js', 'online-common.js', 'report12.js', 'online-admin.js']);
+var ONLINE_PITCH = LIVE.concat(['ui-v10b.js', 'online-common.js']).concat(V12, UI13).concat(['online-pitch.js']);
 function cat(list) { var js = list.map(function (f) { return '/* ===== ' + f + ' ===== */\n' + rd(f); }).join('\n'); if (/<\/script/i.test(js)) throw new Error('script close tag inside JS'); return js; }
 var FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com">\n<link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">\n';
 function page(title, css, body) {

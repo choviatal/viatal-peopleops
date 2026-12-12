@@ -3,7 +3,7 @@
 var D = require('../src/data.js');
 var E = require('../src/engine-core.js');
 require('../src/engine-week.js');
-require('../src/engine-hub.js'); require('../src/engine-insight.js'); require('../src/engine-more.js'); require('../src/engine-v5.js'); require('../src/engine-v6.js'); require('../src/engine-v7.js'); require('../src/engine-v8.js'); require('../src/engine-v9.js'); require('../src/engine-v10.js');
+require('../src/engine-hub.js'); require('../src/engine-insight.js'); require('../src/engine-more.js'); require('../src/engine-v5.js'); require('../src/engine-v6.js'); require('../src/engine-v7.js'); require('../src/engine-v8.js'); require('../src/engine-v9.js'); require('../src/engine-v10.js'); ['engine-lead.js', 'engine-theory.js', 'engine-people13.js', 'engine-report13.js', 'engine-org13.js'].forEach(function (f13) { try { require('../src/' + f13); } catch (e13) { if (e13.code !== 'MODULE_NOT_FOUND') throw e13; } });   /* v0.13 rule files */
 
 function nothing(S) {            /* touches nothing at all */
   S.tpl = S.tpl.map(function () { return null; });
@@ -19,7 +19,17 @@ function autopilot(S) {          /* keeps the starting standing week (own work o
   if (S.payrun && !S.payrun.approved) E.payApprove(S);   /* signs whatever Finance sends */
 }
 
+/* v0.13: what lands on the desk now includes news to tell, complaints and requests for a day off. lazy = the quickest click; otherwise a reasonable answer */
+function desk13(S, lazy) {
+  if (!E.deliver13) return;
+  S.backlog.slice().forEach(function (x) {
+    if (x.kind === 'news13') E.deliver13(S, x.id, lazy ? 'message' : 'short');
+    else if (x.kind === 'dayoff13') E.dayoffAns13(S, x.id, 'give');
+    else if (x.kind === 'complain13' && !x.tries) { var fix = lazy ? 'listen' : x.c === 'grow' ? 'lead' : x.c; if (fix === 'pay' || E.FIX13[fix].cost > S.cash * .02) fix = 'listen'; E.answer13(S, x.id, fix); }
+  });
+}
 function casual(S) {            /* a first-timer: own work, answers what lands on the desk, one 1:1 a week */
+  desk13(S, true);
   E.clearWeek(S);
   function put(b) { return E.addBlock(S, b) >= 0; }
   var own = { strategy: 2, clients: 2, bank: 1, mgmt: 1 };
@@ -45,6 +55,7 @@ function casual(S) {            /* a first-timer: own work, answers what lands o
 function sensible(S) {           /* a reasonable first-time player */
   var c = S.people.ceo, ppl = E.people(S), week = S.week;
   E.clearWeek(S);
+  desk13(S, false);
   function put(b) { return E.addBlock(S, b) >= 0; }
   var own = { strategy: 2, clients: 2, bank: 1, mgmt: 1 };
   Object.keys(own).forEach(function (k) { for (var i = 0; i < own[k]; i++) put({ t: 'own', task: k }); });
@@ -118,3 +129,63 @@ function builder(S) {
 }
 
 module.exports = { nothing: nothing, autopilot: autopilot, casual: casual, sensible: sensible, builder: builder };
+
+/* ---------- v0.13 (Build 9): bots that use the hidden people engine. Each is the sensible bot plus one habit, so two of them differ in that habit only. ----------
+   o.promise 'keep' | 'break'      makes the same promises; keeps them (day off given, pay review answered with a raise or an explained no) or lets them lapse
+   o.comfort 'all' | 'none'        buys every comfort room as soon as it can, or none of them
+   o.news 'explain' | 'short' | 'message'   how every piece of news is told
+   o.cases 'book' | 'case'         requests from heads and for days off: always the same answer, or judged one by one with the reason given
+   o.answer 'match' | 'comfort' | 'listen'  how a complaint is answered
+   o.target, o.ask                 sets stretch targets with coaching; asks the team before a policy change */
+var COMFORT = { pantry: 1, quiet: 1, canteen: 1 };
+function with13(o, base) {
+  return function (S) {
+    var staff = E.people(S).filter(function (p) { return !E.isMe(S, p) && p.status === 'active' && E.working(p); }), wk = S.week;
+    /* requests first, so the base bot never sees the ones this bot has a habit for */
+    S.backlog.slice().forEach(function (x) {
+      if (x.kind === 'news13' && o.news) { E.deliver13(S, x.id, o.news); return; }
+      if (x.kind === 'complain13' && o.answer) {
+        var fix = o.answer === 'listen' ? 'listen' : o.answer === 'comfort' ? (x.c === 'grow' ? 'space' : x.c) : (x.c === 'grow' ? 'lead' : x.c);
+        if (fix === 'pay' && S.cash < 1200000) fix = 'listen';
+        if (E.FIX13[fix].cost > S.cash * .02) fix = x.c === 'grow' && o.answer === 'match' ? 'lead' : 'listen';
+        if (!x.tries) E.answer13(S, x.id, fix); return;
+      }
+      if (x.kind === 'dayoff13' && (o.cases || o.promise)) { if (o.cases === 'case' || o.cases === 'silent') { if (o.cases === 'case') E.reason13(S, x.id, true); E.dayoffAns13(S, x.id, S.people[x.pid] && S.people[x.pid].stress > 60 ? 'give' : 'no'); } else E.dayoffAns13(S, x.id, 'give'); return; }
+      if (x.kind === 'support' && o.cases && (x.what === 'recog' || x.what === 'raise' || x.what === 'promote')) {
+        var nm = S.people[x.pid2], merit = !!nm && (nm.lastRate == null ? 1 : nm.lastRate) >= .8;
+        if (o.cases === 'case' || o.cases === 'silent') { if (o.cases === 'case') E.reason13(S, x.id, true); E.decide(S, x.id, merit); } else E.decide(S, x.id, true);
+      }
+    });
+    var buy0 = E.canBuy;
+    if (o.comfort === 'none') E.canBuy = function (S2, id) { return COMFORT[id] ? { err: 'not for this bot' } : buy0.apply(this, arguments); };
+    var pol0 = {};
+    if (o.ask) ['togglePolicy', 'setPolicy', 'setBenefit'].forEach(function (f) { pol0[f] = E[f]; E[f] = function (S2) { var r = E.consult13.apply(null, [S2, f].concat(Array.prototype.slice.call(arguments, 1))); return r.err ? r : true; }; });
+    try { (base || sensible)(S); } finally { E.canBuy = buy0; Object.keys(pol0).forEach(function (f) { E[f] = pol0[f]; }); }
+    if (o.office && S.week >= 2 && S.cash > 900000 && E.canUpgradeOffice && !E.canUpgradeOffice(S, 'hq').err && !(S.orders13 || []).some(function (q) { return q.k === 'office'; }) && !S.office13) { if (E.upgradeOffice(S, 'hq')) S.office13 = 1; }
+    if (o.it && !S.upgrades.it1 && S.cash > 400000 && !E.canBuy(S, 'it1').err) E.buyUpgrade(S, 'it1');
+    if (o.comfort === 'all') Object.keys(COMFORT).forEach(function (u) { if (!E.up(S, u, 'hq') && S.cash > 500000 && !E.canBuy(S, u).err) E.buyUpgrade(S, u); });
+    if (o.promise) {
+      var dr = staff.slice().sort(function (a, b) { return a.id < b.id ? -1 : 1; });
+      if (dr.length) { var a = dr[wk % dr.length], a2 = dr[(wk + 5) % dr.length], b2 = dr[(wk + 3) % dr.length]; E.promise13(S, a.id, 'dayoff', wk + 2); if (a2 !== a) E.promise13(S, a2.id, 'train', wk + 2); if (b2 !== a) E.promise13(S, b2.id, 'raise', wk + 3); }
+      if (o.promise === 'keep') staff.forEach(function (p) { E.openPromises13(S, p.id).forEach(function (pr) {
+        if (pr.dueWeek - wk > 1) return;
+        if (pr.what === 'dayoff') E.giveDayOff13(S, p.id); else if (pr.what === 'raise') E.promiseNo13(S, p.id, 'raise'); else if (pr.what === 'train') E.promiseDone13(S, p.id, 'train');
+      }); });
+    }
+    if (o.target) {
+      var t = staff.filter(function (p) { return p.target === 'steady' && E.skillFit13(S, p) >= .9 && E.loadOf(S, p) < 1; })[wk % 3];
+      if (t) E.setTarget13(S, t.id, 'stretch');
+      var low = staff.filter(function (p) { return p.target !== 'steady' && E.skillFit13(S, p) < .9; })[0];
+      if (low) E.addBlock(S, { t: 'coach', pid: low.id, skill: 'dec' });
+    }
+  };
+}
+function withNews(bot, every) { return function (S) { if (S.week > 1 && S.week % every === 0) E.news13(S, 1, 'A hard quarter: the bonus pool is cut.', 'test:' + S.week); bot(S); }; }
+module.exports.with13 = with13; module.exports.withNews = withNews;
+module.exports.keeper = with13({ promise: 'keep' }); module.exports.breaker = with13({ promise: 'break' });
+module.exports.comfortAll = with13({ comfort: 'all', office: 1, it: 1 }); module.exports.comfortNone = with13({ comfort: 'none', office: 1, it: 1 });
+module.exports.explainer = with13({ news: 'explain' }); module.exports.messenger = with13({ news: 'message' });
+module.exports.byBook = with13({ cases: 'book' }); module.exports.caseByCase = with13({ cases: 'case' }); module.exports.caseSilent = with13({ cases: 'silent' });
+/* the two styles that must both win: close to the people, or through the heads */
+module.exports.handsOn = with13({ promise: 'keep', news: 'explain', answer: 'match', cases: 'case', target: 1 });
+module.exports.delegating = with13({ news: 'short', ask: 1 }, builder);   /* works through the heads, asks the team before a change, tells news in a short announcement */

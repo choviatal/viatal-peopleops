@@ -1650,3 +1650,51 @@ button.w10-c:hover { background: #F6F8F7; }
 @media (min-width: 901px) { .ox-bar .seg.layers .has-ic .lb { display: inline; } }
 
 /*V10-CSS*/
+
+/* v0.13 (Build 9): requests answered on their card, the reason switch, promises in the profile */
+.bl-card.ask13 .bl-act { flex-wrap: wrap; row-gap: 6px; }
+.bl-card .fix13 { margin-top: 6px; flex-wrap: wrap; gap: 6px; }
+.bl-card .fix13 .btn { font-weight: 500; }
+.btn.why13.on, .btn.why13[aria-pressed="true"] { background: var(--ok-bg, #e7f5ec); border-color: var(--ok, #1f8a4c); color: var(--ok, #1f8a4c); }
+.kv13 { margin-top: 8px; }
+.kv13 .prom13.due { color: var(--bad, #b42318); font-weight: 600; }
+
+
+/* v0.13.1: every calendar cell is one fixed size on the whole calendar. A long title shrinks its text and is then cut; the box never grows. */
+.cal-grid .blk { height: 72px; min-height: 0; }
+.cal-grid .blk b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none; }
+.cal-grid .blk small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 100%; }
+.cal-grid .blk.t-l b { font-size: 11.5px; line-height: 1.2; } .cal-grid .blk.t-xl b { font-size: 10.5px; line-height: 1.18; -webkit-line-clamp: 3; }
+.cal-grid .blk.cont b { display: block; }
+.dlg .cal-grid .blk { height: 60px; }
+@media (max-width: 760px) {
+  .cal-grid .blk { height: 86px; } .cal-grid .blk b { -webkit-line-clamp: 3; }
+  .cal-grid .blk.t-l b { font-size: .82em; line-height: 1.18; } .cal-grid .blk.t-xl b { font-size: .74em; line-height: 1.15; -webkit-line-clamp: 4; }
+  .dlg .cal-grid .blk { height: 58px; min-height: 0; }
+  /* the own-work line with no weekly need: its note wraps inside its column and the add button stays on the row */
+  .own-row.free10 .mono .small { white-space: normal; font-size: 10px; line-height: 1.15; display: inline-block; }
+  .own-row.free10 .meter-gap { display: none; }
+}
+
+/* v0.13.1: the 1:1 window. A line with a switch or a list in it; a promise tick box beside the row it is about */
+.row.line13 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; cursor: default; }
+.row.line13 .row-m { flex: 1 1 180px; min-width: 0; }
+.row.line13 .sw13 { flex: none; }
+.row.line13.sel { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.row.dash13 .dash13-list { flex: 1 1 100%; } .row.dash13 .mkt13 { margin-top: 6px; align-items: center; }
+.row.dash13 .dash13-sel { display: none; flex: 1 1 100%; min-height: 44px; font: inherit; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--rule); background: var(--sheet); }
+.row13 { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; }
+.row13 > .row { flex: 1 1 240px; min-width: 0; }
+.row13.under13 { padding: 0 0 4px 44px; }
+.tick13 { flex: none; display: inline-flex; align-items: center; gap: 7px; margin: 6px 0 6px 8px; padding: 6px 10px; border-radius: 9px; border: 1px dashed var(--rule); background: transparent; font-size: 12px; color: var(--ink-2); cursor: pointer; }
+.tick13 i { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--ink-3); background: var(--sheet); flex: none; position: relative; }
+.tick13.on { border-style: solid; border-color: var(--ink); color: var(--ink); font-weight: 600; background: var(--signal-soft, #F4EDD6); }
+.tick13.on i { background: var(--ink); border-color: var(--ink); }
+.tick13.on i::after { content: ""; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.due13 { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 2px 0 8px 44px; }
+.blkacts13 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--rule-2); }
+@media (max-width: 760px) {
+  .row.dash13 .dash13-sel { display: block; } .row.dash13 .dash13-list { display: none; }
+  .row.line13 .sw13 { flex: 1 1 100%; } .row.line13 .sw13 button { flex: 1; min-height: 40px; }
+  .tick13 { margin: 4px 0 8px 0; min-height: 44px; flex: 1 1 100%; } .due13, .row13.under13 { padding-left: 0; } .due13 .seg button { min-height: 40px; }
+}

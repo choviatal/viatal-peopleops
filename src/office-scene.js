@@ -18,45 +18,58 @@
   function seatsOf(S) {
     var by = {}, order = [];
     S.order.forEach(function (id) { if (id === 'ceo') return; var q = S.pos[id]; if (!q || E.locOfUnit(S, q.dept) !== 'hq') return; if (!by[q.dept]) { by[q.dept] = []; } by[q.dept].push(q); });
-    (D.DEPT_ORDER || []).forEach(function (d) { if (by[d]) order.push(d); }); Object.keys(by).forEach(function (d) { if (order.indexOf(d) < 0) order.push(d); });
+    (D.DEPT_ORDER || []).concat(['it', 'co']).forEach(function (d) { if (by[d]) order.push(d); }); Object.keys(by).forEach(function (d) { if (order.indexOf(d) < 0) order.push(d); });
     return { by: by, order: order };
   }
   function present(S, p) { return !!(p && p.status !== 'gone' && E.working(p) && E.locOf(S, p) === 'hq'); }
   function signature(S) {
-    var Z = seatsOf(S), parts = [S.seed];
+    var Z = seatsOf(S), parts = [S.seed, 'office' + ((S.locs && S.locs.hq && S.locs.hq.office) || 0)];
     Z.order.forEach(function (d) { parts.push(d + ':' + Z.by[d].map(function (q) { var p = q.holder ? S.people[q.holder] : null; return q.id + (p ? '=' + p.id + (present(S, p) ? '' : '-') : ''); }).join(',')); });
     return parts.join('|');
   }
+  /* v0.13.1: the floor is fixed by the office the company rents, not by how many desks it holds.
+     FLOOR[office level] = columns x rows of desk places, each 4 x 4 cells: with the CEO's own room that is exactly the office's capacity (24, 38, 60).
+     The places a floor has to spare beyond its capacity hold a cabinet. Past capacity the cabinets go and the rows close up (3 cells deep, then 3 wide):
+     the walls do not move, so the room is visibly packed. */
+  var FLOOR = [{ c: 6, r: 4 }, { c: 8, r: 5 }, { c: 10, r: 6 }];
+  O.floorOf = function (S) { var lv = (S.locs && S.locs.hq && S.locs.hq.office) || 0, F = FLOOR[Math.min(FLOOR.length - 1, lv)], cap = E.officeCap ? E.officeCap(S, 'hq') : 24; return { c: F.c, r: F.r, cap: cap, lv: lv }; };
   function plan(S) {
-    var Z = seatsOf(S), zones = Z.order.map(function (d) { var n = Z.by[d].length, cols = n <= 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : 5; return { dept: d, seats: Z.by[d], cols: cols, w: cols * 4, d: Math.ceil(n / cols) * 4 }; });
-    var colW = [0, 0], rowD = [], AX = 3, x0 = 3, z0 = 5;
-    zones.forEach(function (z, i) { var c = i % 2, r = (i / 2) | 0; colW[c] = Math.max(colW[c], z.w); rowD[r] = Math.max(rowD[r] || 0, z.d); });
-    var xs = [x0, x0 + colW[0] + AX], zs = [], zz = z0; rowD.forEach(function (d, r) { zs[r] = zz; zz += d + AX; });
-    var rx = xs[1] + colW[1] + AX + 1, ceo = { x: rx, z: z0 - 1, w: 9, d: 8 }, hud = { x: rx, z: z0 + 10, w: 9, d: 8 };
-    var gw = rx + 9 + 3, gd = Math.max(zz - AX, hud.z + hud.d) + 3, blocked = new Uint8Array(gw * gd), chair = new Uint8Array(gw * gd);
+    var Z = seatsOf(S), F = O.floorOf(S), AX = 1, x0 = 2, z0 = 3, areaW = F.c * 4, areaD = Math.max(F.r * 4, 16);   /* a walkway along the back wall, where the door is; otherwise the desks reach the walls */
+    var seats = [], co = Z.by.co || []; Z.order.forEach(function (d) { if (d !== 'co') seats = seats.concat(Z.by[d]); });
+    var n = seats.length + co.length, normal = F.cap - 1;
+    /* how tight the desks stand: as built, rows closed up, rows and columns closed up */
+    var modes = [{ mw: 4, md: 4 }, { mw: 4, md: 3 }, { mw: 3, md: 3 }], mode = n <= normal ? 0 : n <= F.c * Math.floor(areaD / 3) ? 1 : 2, M = modes[mode];
+    var cols = Math.floor(areaW / M.mw), rows = Math.floor(areaD / M.md), spare = mode === 0 ? Math.max(0, cols * rows - normal) : 0;
+    var rx = x0 + areaW + AX + 1, ceo = { x: rx, z: z0 - 1, w: 9, d: 8 }, hud = { x: rx, z: z0 + 7, w: 9, d: Math.max(8, areaD - 7) };
+    var gw = rx + 9 + 2, gd = z0 + areaD + 2, blocked = new Uint8Array(gw * gd), chair = new Uint8Array(gw * gd);
     function blk(x, z) { if (x >= 0 && z >= 0 && x < gw && z < gd) blocked[z * gw + x] = 1; }
     for (var i = 0; i < gw; i++) { blk(i, 0); blk(i, gd - 1); } for (var j = 0; j < gd; j++) { blk(0, j); blk(gw - 1, j); }
-    var desks = [];
-    zones.forEach(function (z, i) {
-      z.x = xs[i % 2]; z.z = zs[(i / 2) | 0];
-      z.seats.forEach(function (q, k) {
-        var ox = z.x + (k % z.cols) * 4, oz = z.z + ((k / z.cols) | 0) * 4;
-        blk(ox, oz); blk(ox + 1, oz); blk(ox + 2, oz); chair[(oz + 1) * gw + ox + 1] = 1;
-        desks.push({ pos: q.id, dept: z.dept, cx: ox + 1, cz: oz, sx: ox + 1, sz: oz + 1, holder: q.holder || null });
-      });
-    });
+    /* the places, column by column from the left; the last ones of the last column hold the cabinets; the CEO Office sits at the top of the column beside the CEO's room */
+    var places = [], used = {}, fixtures = [], tiles = [], desks = [];
+    for (var c = 0; c < cols; c++) for (var r = 0; r < rows; r++) places.push({ c: c, r: r });
+    for (i = 0; i < spare; i++) { var fp = places[places.length - 1 - i]; used[fp.c + ':' + fp.r] = 1; fixtures.push({ x: x0 + fp.c * M.mw + 1, z: z0 + fp.r * M.md }); blk(x0 + fp.c * M.mw, z0 + fp.r * M.md); blk(x0 + fp.c * M.mw + 1, z0 + fp.r * M.md); blk(x0 + fp.c * M.mw + 2, z0 + fp.r * M.md); }
+    function put(q, pl) {
+      used[pl.c + ':' + pl.r] = 1; var ox = x0 + pl.c * M.mw, oz = z0 + pl.r * M.md;
+      blk(ox, oz); blk(ox + 1, oz); blk(ox + 2, oz); chair[(oz + 1) * gw + ox + 1] = 1;
+      desks.push({ pos: q.id, dept: q.dept, cx: ox + 1, cz: oz, sx: ox + 1, sz: oz + 1, holder: q.holder || null });
+      tiles.push({ x: ox, z: oz, w: M.mw, d: M.md, dept: q.dept });
+    }
+    co.forEach(function (q, k) { var pl = { c: cols - 1, r: k }; if (k < rows && !used[pl.c + ':' + pl.r]) put(q, pl); else seats.push(q); });
+    var free = places.filter(function (pl) { return !used[pl.c + ':' + pl.r]; });
+    seats.forEach(function (q, k) { if (free[k]) put(q, free[k]); });          /* a seat beyond even the tightest floor gets no desk: the rules do not let it come to that */
+    var zones = Z.order.map(function (d) { return { dept: d, seats: Z.by[d] }; });
     /* the CEO office: glass on the ring, a gap for the door on the front; the desk faces the door */
     for (i = 0; i < ceo.w; i++) { blk(ceo.x + i, ceo.z); if (i !== 3 && i !== 4) blk(ceo.x + i, ceo.z + ceo.d - 1); }
     for (j = 0; j < ceo.d; j++) { blk(ceo.x, ceo.z + j); blk(ceo.x + ceo.w - 1, ceo.z + j); }
     blk(ceo.x + 3, ceo.z + 3); blk(ceo.x + 4, ceo.z + 3); blk(ceo.x + 5, ceo.z + 3); chair[(ceo.z + 2) * gw + ceo.x + 4] = 1;
     desks.push({ pos: 'ceo', dept: 'exec', cx: ceo.x + 4, cz: ceo.z + 3, sx: ceo.x + 4, sz: ceo.z + 2, holder: 'ceo', boss: true });
-    /* the huddle table: a small table and stools, where people stop to talk */
-    blk(hud.x + 4, hud.z + 3); blk(hud.x + 4, hud.z + 4);
-    var spots = [[3, 3], [3, 4], [5, 3], [5, 4], [4, 2], [4, 5]].map(function (s) { return { x: hud.x + s[0], z: hud.z + s[1], by: null }; });
-    return { gw: gw, gd: gd, blocked: blocked, chair: chair, zones: zones, desks: desks, ceo: ceo, hud: hud, spots: spots, door: xs[0] + colW[0] + 1 };
+    /* the meeting area: a table and stools where people stop to talk; a second table once the room is long enough for one */
+    var tables = [{ x: hud.x + 4, z: hud.z + 3 }]; if (hud.d >= 14) tables.push({ x: hud.x + 4, z: hud.z + hud.d - 5 });
+    var spots = [];
+    tables.forEach(function (t) { blk(t.x, t.z); blk(t.x, t.z + 1); [[-1, 0], [-1, 1], [1, 0], [1, 1], [0, -1], [0, 2]].forEach(function (o) { spots.push({ x: t.x + o[0], z: t.z + o[1], by: null }); }); });
+    return { gw: gw, gd: gd, blocked: blocked, chair: chair, zones: zones, tiles: tiles, fixtures: fixtures, tables: tables, desks: desks, ceo: ceo, hud: hud, spots: spots, door: x0 + Math.floor(areaW / 2), mode: mode, floor: F, over: Math.max(0, n + 1 - F.cap) };
   }
   function wx(c) { return (c + 0.5) * CELL; }
-
   /* a path along the free cells, four ways only, so people walk the aisles and never cross a desk, a chair or the glass */
   function path(P, ax, az, bx, bz) {
     var gw = P.gw, n = gw * P.gd, prev = new Int32Array(n).fill(-1), q = [az * gw + ax], goal = bz * gw + bx, head = 0, dirs = [1, -1, gw, -gw];
@@ -103,30 +116,32 @@
     box(w, dx - 0.75, 1.5, 0.16, (dx - 0.75) / 2, 0.75, 0.08, mat(0xF4F6F5)); box(w, W - dx - 0.75, 1.5, 0.16, dx + 0.75 + (W - dx - 0.75) / 2, 0.75, 0.08, mat(0xF4F6F5));
     box(w, 0.16, 1.5, Dp, 0.08, 0.75, Dp / 2, mat(0xF4F6F5));
     box(w, 0.12, 2.3, 0.2, dx - 0.72, 1.15, 0.1, mat(0x172629)); box(w, 0.12, 2.3, 0.2, dx + 0.72, 1.15, 0.1, mat(0x172629)); box(w, 1.56, 0.12, 0.2, dx, 2.3, 0.1, mat(0x172629));
-    var leaf = box(w, 1.3, 2.1, 0.06, dx - 0.2, 1.05, 0.55, mat(0xD1BB71)); leaf.rotation.y = 0.9;
     /* a coloured zone and the desks of each department */
-    P.zones.forEach(function (z) {
-      var c = hexOf(E.unit(S, z.dept).color);
-      box(w, z.w * CELL + 0.3, 0.02, z.d * CELL + 0.3, (z.x + z.w / 2) * CELL - 0.25, 0.012, (z.z + z.d / 2) * CELL - 0.25, mat(tint(c, 0.74)), false);
+    P.tiles.forEach(function (t) {
+      box(w, t.w * CELL, 0.02, t.d * CELL, (t.x + t.w / 2) * CELL - 0.25, 0.012, (t.z + t.d / 2) * CELL - 0.25, mat(tint(hexOf(E.unit(S, t.dept).color), 0.74)), false);
     });
+    P.fixtures.forEach(function (f) { var fx = wx(f.x), fz = wx(f.z); box(w, 1.42, 0.8, 0.5, fx, 0.4, fz, mat(0xC9D1D0)); box(w, 0.3, 0.3, 0.3, fx - 0.4, 0.95, fz, mat(0x8A6A4F)); box(w, 0.42, 0.5, 0.42, fx - 0.4, 1.3, fz, mat(0x5E8C5A)); });
     box(w, P.ceo.w * CELL, 0.02, P.ceo.d * CELL, (P.ceo.x + P.ceo.w / 2) * CELL, 0.012, (P.ceo.z + P.ceo.d / 2) * CELL, mat(0xE1E6E5), false);
     P.desks.forEach(function (d) {
       var x = wx(d.cx), z = wx(d.cz), front = d.boss ? -1 : 1, held = d.holder && S.people[d.holder] && S.people[d.holder].status !== 'gone';
       box(w, d.boss ? 1.7 : 1.42, 0.06, 0.72, x, 0.74, z, mat(d.boss ? 0x172629 : 0xFBFCFB));
       box(w, 0.06, 0.7, 0.6, x - 0.6, 0.36, z, mat(0x879899)); box(w, 0.06, 0.7, 0.6, x + 0.6, 0.36, z, mat(0x879899));
       if (held) { box(w, 0.36, 0.02, 0.26, x, 0.78, z + front * 0.08, mat(0x31464A)); var sc = box(w, 0.36, 0.24, 0.02, x, 0.9, z - front * 0.07, mat(0x31464A)); sc.rotation.x = front * -0.25; }
-      var cz = wx(d.sz); box(w, 0.46, 0.08, 0.46, x, 0.38, cz, mat(0xB9C5C4)); box(w, 0.46, 0.2, 0.07, x, 0.5, cz + front * 0.25, mat(0xB9C5C4)); box(w, 0.08, 0.34, 0.08, x, 0.18, cz, mat(0x879899), false);
+      /* v0.13.1: no chair is drawn; the cell behind the desk is still kept free for the person who sits there */
     });
     /* the glass of the CEO office */
     var C = P.ceo, glass = mat(0x9FC4D6, { transparent: true, opacity: 0.3, side: T.DoubleSide, depthWrite: false }), gx0 = wx(C.x), gx1 = wx(C.x + C.w - 1), gz0 = wx(C.z), gz1 = wx(C.z + C.d - 1);
     function pane(wd, dp, x, z) { var p = box(w, wd, 2.1, dp, x, 1.05, z, glass, false); p.receiveShadow = false; p.renderOrder = 5; box(w, wd + 0.04, 0.06, dp + 0.04, x, 2.13, z, mat(0x496366), false); }
     pane(gx1 - gx0, 0.05, (gx0 + gx1) / 2, gz0); pane(0.05, gz1 - gz0, gx0, (gz0 + gz1) / 2); pane(0.05, gz1 - gz0, gx1, (gz0 + gz1) / 2);
     var dl = wx(C.x + 3) - 0.25, dr = wx(C.x + 4) + 0.25; pane(dl - gx0, 0.05, (gx0 + dl) / 2, gz1); pane(gx1 - dr, 0.05, (dr + gx1) / 2, gz1);
-    /* the huddle table: a rug, a small table and stools */
-    var H = P.hud, hx = wx(H.x + 4), hz = (H.z + 4) * CELL;
-    box(w, 3.4, 0.02, 3.4, hx, 0.014, hz, mat(0xEFE7CF), false);
-    var top = new T.Mesh(G.cyl, mat(0xFBFCFB)); top.scale.set(0.62, 0.06, 0.62); top.position.set(hx, 0.74, hz); top.castShadow = true; top.receiveShadow = true; w.add(top);
-    var leg = new T.Mesh(G.cyl, mat(0x879899)); leg.scale.set(0.07, 0.72, 0.07); leg.position.set(hx, 0.36, hz); w.add(leg);
+    /* the meeting area: a rug the size of the room, a table (two in a long room) and stools */
+    var H = P.hud;
+    box(w, (H.w - 2) * CELL, 0.02, (H.d - 1.4) * CELL, (H.x + H.w / 2) * CELL - 0.25, 0.014, (H.z + H.d / 2) * CELL - 0.1, mat(0xEFE7CF), false);
+    P.tables.forEach(function (t) {
+      var hx = wx(t.x), hz = (t.z + 1) * CELL;
+      var top = new T.Mesh(G.cyl, mat(0xFBFCFB)); top.scale.set(0.62, 0.06, 0.62); top.position.set(hx, 0.74, hz); top.castShadow = true; top.receiveShadow = true; w.add(top);
+      var leg = new T.Mesh(G.cyl, mat(0x879899)); leg.scale.set(0.07, 0.72, 0.07); leg.position.set(hx, 0.36, hz); w.add(leg);
+    });
     P.spots.forEach(function (s) { var st = new T.Mesh(G.cyl, mat(0xD1BB71)); st.scale.set(0.2, 0.42, 0.2); st.position.set(wx(s.x), 0.21, wx(s.z)); st.castShadow = true; w.add(st); });
     /* the people */
     var old = {}; O.actors.forEach(function (a) { old[a.id] = a; }); O.actors = []; O.pick = [];
@@ -250,6 +265,21 @@
       if (hit && hit.object.userData.pid && O.onPerson) O.onPerson(hit.object.userData.pid);
     }
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    /* v0.13.1: the name of the person under the mouse. Touch has no hover, so a phone never shows it. */
+    cv.addEventListener('pointermove', function (e) { if (e.pointerType !== 'mouse' || e.buttons) { O.hov = null; tip(null); return; } O.hov = { x: e.clientX, y: e.clientY, fresh: true, at: 0 }; });
+    cv.addEventListener('pointerleave', function () { O.hov = null; tip(null); });
+  }
+  function tip(text, x, y) {
+    var el = document.getElementById('office12-tip');
+    if (!text) { if (el) el.hidden = true; if (O.el) O.el.style.cursor = ''; return; }
+    if (!el) { el = document.createElement('div'); el.id = 'office12-tip'; el.className = 'tip12'; el.setAttribute('role', 'tooltip'); document.body.appendChild(el); }
+    el.textContent = text; el.hidden = false; el.style.left = Math.min(window.innerWidth - el.offsetWidth - 8, x + 14) + 'px'; el.style.top = (y + 16) + 'px'; O.el.style.cursor = 'pointer';
+  }
+  function hoverAt(now) {
+    var h = O.hov, r = O.el.getBoundingClientRect(); h.fresh = false; h.at = now;
+    ray.setFromCamera(new T.Vector2((h.x - r.left) / r.width * 2 - 1, -((h.y - r.top) / r.height * 2 - 1)), O.camera);
+    var hit = ray.intersectObjects(O.pick || [], false)[0], pid = hit && hit.object.userData.pid;
+    O.hovPid = pid || null; tip(pid && O.nameOf ? O.nameOf(pid) : null, h.x, h.y);
   }
   function dist2() { var ids = Object.keys(ptr); if (ids.length < 2) return 0; var a = ptr[ids[0]], b = ptr[ids[1]]; return Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); }
 
@@ -291,7 +321,8 @@
     var gap = 1000 / O.cap, dt = now - last;
     if (O.cap < 60 && dt < gap - 2) return;
     last = now; if (dt > 250) dt = 250;
-    if (!still()) { stepLife(dt); place(); O.dirty = true; }
+    if (!still()) { for (var sp = Math.max(1, Math.min(4, O.speed || 1)); sp > 0; sp--) stepLife(dt); place(); O.dirty = true; }
+    if (O.hov && (O.hov.fresh || now - O.hov.at > 250)) hoverAt(now);
     if (!O.dirty) return;
     var t0 = performance.now(); O.renderer.render(O.scene, O.camera); O.dirty = false; O.frames++;
     /* a device that cannot hold 30 frames a second loses the soft shadows, by itself */
@@ -299,7 +330,7 @@
   }
   O.start = function () { if (!O.raf) { last = performance.now(); O.raf = requestAnimationFrame(frame); } };
   O.stop = function () { cancelAnimationFrame(O.raf); O.raf = 0; };
-  O.info = function () { var P = O.plan || { desks: [], zones: [] }; return { ok: O.ok, failed: O.failed, canvas: !!document.querySelector('#office12 canvas'), running: !!O.raf, frames: O.frames, cap: O.cap, simMs: Math.round(O.simMs), shadows: O.shadows, desks: P.desks.length, vacant: P.desks.filter(function (d) { return !d.holder; }).length, zones: P.zones.length, people: O.actors.length, walking: O.actors.filter(function (a) { return a.st === 'walk'; }).length, three: T.REVISION }; };
+  O.info = function () { var P = O.plan || { desks: [], zones: [] }; return { ok: O.ok, failed: O.failed, canvas: !!document.querySelector('#office12 canvas'), running: !!O.raf, frames: O.frames, cap: O.cap, simMs: Math.round(O.simMs), shadows: O.shadows, desks: P.desks.length, vacant: P.desks.filter(function (d) { return !d.holder; }).length, zones: P.zones.length, floor: P.floor ? P.floor.c + 'x' + P.floor.r : '', grid: P.gw + 'x' + P.gd, mode: P.mode || 0, over: P.over || 0, fixtures: (P.fixtures || []).length, tables: (P.tables || []).length, hover: O.hovPid || null, speed: O.speed || 1, people: O.actors.length, walking: O.actors.filter(function (a) { return a.st === 'walk'; }).length, three: T.REVISION }; };
 })();
 /* for the tests and the hand-over screenshots: where a person is on the screen */
 (function () {

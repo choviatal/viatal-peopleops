@@ -8,11 +8,11 @@
   var clamp = E.clamp, rnd = E.rnd, pick = E.pick, tie = E.tie, log = E.log, has = E.has, sk = E.sk, working = E.working, people = E.people;
   var posOf = E.posOf, holder = E.holder, mgrOf = E.mgrOf, deptMembers = E.deptMembers, locOf = E.locOf;
   function pct(x) { return Math.round(x * 100) + '%'; }
-  function ceo(S) { return S.people.ceo; }
+  function ceo(S) { return E.me(S); }
 
   /* ---------- workload: you only know it for people you have dealt with lately ---------- */
   /* what you saw stays on the map; it just gets older */
-  E.sawLoad = function (S, p) { if (p && p.id !== 'ceo') { p.loadSeen = S.week; p.loadSnap = E.loadOf(S, p); } };
+  E.sawLoad = function (S, p) { if (p && !E.isMe(S, p)) { p.loadSeen = S.week; p.loadSnap = E.loadOf(S, p); } };
   E.loadKnown = function (S, p) { return !!S.upgrades.hris || p.loadSeen != null; };
   E.loadView = function (S, p) {
     if (S.upgrades.hris) return { L: E.loadOf(S, p), age: 0, live: true };
@@ -55,14 +55,14 @@
   E.blurb = function (S, p) {
     function r(tone, text) { return { tone: tone, text: text }; }
     if (p.status === 'notice') return r('bad', 'Has resigned and is working their notice.');
-    if (p.sick > 0 && p.offWhy === 'start') return r('info', 'Hired. Starts next week.');
+    if (p.sick > 0 && p.offWhy === 'start') return r('info', p.startW13 ? 'Hired. Starts in week ' + p.startW13 + '.' : 'Hired. Starts next week.');
     if (p.sick > 0) return r('bad', 'Off sick this week: burned out.');
     var bl = S.backlog.filter(function (x) { return x.pid === p.id && x.kind !== 'support'; })[0];
     if (bl) return r('warn', 'Waiting on you: ' + ({ req1on1: 'asked for a 1:1', pay: 'wants to talk about pay', conflict: 'in open conflict with a colleague', grievance: 'filed a complaint', probation: 'probation review is due' }[bl.kind] || 'needs a decision') + '.');
     if (!E.knows(S, p)) return r('unk', p.hiredHere && p.tenure < 9 ? 'New here. You have not got to know them yet.' : 'You do not know them well. A 1:1 would tell you more.');
     var st = E.shownStress(S, p), gap = E.payGap(S, p), m = mgrOf(S, p), lv = E.loadView(S, p), lk = !!lv && lv.age <= 4, L = lk ? lv.L : 0, q = posOf(S, p);
     if (st > 78) return r('bad', 'Close to burning out.' + (lk && L > 1.1 ? ' Their week is ' + pct(L) + ' full.' : ''));
-    if (p.morale < 45) return r('bad', 'Unhappy: ' + (gap < -.06 ? 'paid ' + pct(-gap) + ' under the market' : lk && L > 1.15 ? 'overloaded' : m.id !== 'ceo' && p.trustMgr < 35 ? 'does not trust ' + m.name : 'no single reason you can see') + '.');
+    if (p.morale < 45) return r('bad', 'Unhappy: ' + (gap < -.06 ? 'paid ' + pct(-gap) + ' under the market' : lk && L > 1.15 ? 'overloaded' : !E.isMe(S, m) && p.trustMgr < 35 ? 'does not trust ' + m.name : 'no single reason you can see') + '.');
     if (p.promoHope) return r('warn', 'Waiting for an answer on promotion since week ' + p.promoHope + '.');
     if (lk && L > 1.15) { var cn = carriedBy(S, p); return r('warn', 'Overloaded' + (cn ? ': carries ' + cn + ' task' + (cn > 1 ? 's' : '') + ' for other seats' : ': ' + pct(L) + ' of a full week') + '.'); }
     if (p.lastRate != null && p.lastRate < .75 && q) { var weak = null; q.tasks.forEach(function (t) { if (!weak || sk(p, t.skill) - t.req < sk(p, weak.skill) - weak.req) weak = t; }); return r('warn', 'Struggling: ' + pct(p.lastRate) + ' of tasks landed last week.' + (weak && sk(p, weak.skill) < weak.req ? ' Weak on ' + D.SKILL[weak.skill].en + '.' : '')); }
@@ -160,7 +160,7 @@
         var low = ps.slice().sort(function (a, b) { return a.morale - b.morale; })[0]; low.k = clamp(low.k + .1, 0, 1);
         if (low.morale >= 60) return 'Spirits are fine here.';
         var g = E.payGap(S, low), mm = mgrOf(S, low), LL = E.loadOf(S, low);
-        return low.name + ' is the unhappiest here: ' + (g < -.06 ? 'paid ' + pct(-g) + ' under the market' : LL > 1.15 ? 'overloaded' : mm.id !== 'ceo' && low.trustMgr < 35 ? 'does not trust ' + mm.name : 'no single cause, it has built up') + '.';
+        return low.name + ' is the unhappiest here: ' + (g < -.06 ? 'paid ' + pct(-g) + ' under the market' : LL > 1.15 ? 'overloaded' : !E.isMe(S, mm) && low.trustMgr < 35 ? 'does not trust ' + mm.name : 'no single cause, it has built up') + '.';
       case 'cohesion':
         var pool = ps.length > 1 ? ps : deptMembers(S, ps[0].dept).filter(working), worst = null;
         for (var i = 0; i < pool.length; i++) for (var j = i + 1; j < pool.length; j++) { var tv = tie(S, pool[i].id, pool[j].id); if (!worst || tv < worst.v) worst = { a: pool[i], b: pool[j], v: tv }; }
@@ -214,7 +214,7 @@
       S.insights.push({ w: S.week, key: key, x: x, via: sc.via }); if (S.insights.length > 60) S.insights.shift();
       log(S, 'insight', 'Focus on ' + D.FOCUS_NAME[key].toLowerCase() + ', from ' + sc.via + ': ' + x);
       out.push(x);
-      S.diag.forEach(function (dg) { if (!dg.done && dg.kind === REL[key]) diagAdd(S, dg, .04, dg.owner === 'ceo' ? ceo(S) : (S.people[dg.owner] || ceo(S))); });
+      S.diag.forEach(function (dg) { if (!dg.done && dg.kind === REL[key]) diagAdd(S, dg, .04, E.isMe(S, dg.owner) ? ceo(S) : (S.people[dg.owner] || ceo(S))); });
     });
     return out;
   };
@@ -226,7 +226,7 @@
   function vacantTitles(S, fam) { var out = []; S.order.forEach(function (id) { var q = S.pos[id]; if (id !== 'ceo' && !q.holder && (!fam || E.famOf(q) === fam) && out.indexOf(q.title) < 0) out.push(q.title); }); return out.slice(0, 2).map(function (t) { return 'the vacant ' + t + ' seat'; }).join(' and '); }
   function weakest(S, filter) {
     var best = null;
-    S.order.forEach(function (id) { var q = S.pos[id], h = holder(S, id); if (!h || h.id === 'ceo' || !q.tasks.some(filter)) return; var r = h.lastRate == null ? 1 : h.lastRate; if (!best || r < best.r) best = { p: h, r: r }; });
+    S.order.forEach(function (id) { var q = S.pos[id], h = holder(S, id); if (!h || E.isMe(S, h) || !q.tasks.some(filter)) return; var r = h.lastRate == null ? 1 : h.lastRate; if (!best || r < best.r) best = { p: h, r: r }; });
     return best && best.r < .9 ? best.p.name : '';
   }
   E.causes = function (S, kind) {
@@ -288,11 +288,11 @@
       var c = cs.filter(function (x) { return x.id === d.belief; })[0];
       var clue = !c ? 'No single cause shows up. It may be noise.' : d.shown === 1 ? 'It sits in: ' + c.area + '.' : d.shown === 2 ? c.what : (c.who ? 'Look at ' + c.who + '. ' : '') + c.fix;
       d.clues.push(clue);
-      log(S, 'insight', 'On ' + DKIND[d.kind] + ' (' + (who.id === 'ceo' ? 'your own digging' : who.name + '\'s digging') + '): ' + clue);
+      log(S, 'insight', 'On ' + DKIND[d.kind] + ' (' + (E.isMe(S, who) ? 'your own digging' : who.name + '\'s digging') + '): ' + clue);
       if (d.shown === 3) { d.done = true; d.closedWeek = S.week; E.refreshLoads(S); }
     }
   }
-  E.diagTick = function (S, amt, who) { (S.diag || []).forEach(function (d) { if (!d.done && d.owner === 'ceo') diagAdd(S, d, amt, who || ceo(S)); }); };
+  E.diagTick = function (S, amt, who) { (S.diag || []).forEach(function (d) { if (!d.done && E.isMe(S, d.owner)) diagAdd(S, d, amt, who || ceo(S)); }); };
   E.diagBlock = function (S, id) {
     var d = S.diag.filter(function (x) { return x.id === id; })[0], c = ceo(S);
     if (!d || d.done) { log(S, 'info', 'A block went unused: that problem is already closed.'); return; }
@@ -301,8 +301,8 @@
   };
   E.assignDiag = function (S, id, pid) {
     var d = S.diag.filter(function (x) { return x.id === id; })[0]; if (!d || d.done) return { err: 'That problem is closed' };
-    var p = pid && pid !== 'ceo' ? S.people[pid] : null; if (pid && pid !== 'ceo' && !working(p)) return { err: 'Not available' };
-    d.owner = p ? p.id : 'ceo'; E.refreshLoads(S);
+    var p = pid && !E.isMe(S, pid) ? S.people[pid] : null; if (pid && !E.isMe(S, pid) && !working(p)) return { err: 'Not available' };
+    d.owner = p ? p.id : E.meId(S); E.refreshLoads(S);
     log(S, 'people', p ? p.name + ' takes on finding out ' + DKIND[d.kind] + ', on top of their own work.' : 'You take back finding out ' + DKIND[d.kind] + '.');
     return { ok: true };
   };
@@ -323,15 +323,15 @@
         }
         return;
       }
-      if (d.owner !== 'ceo') {
+      if (!E.isMe(S, d.owner)) {
         var p = S.people[d.owner];
-        if (!working(p) || p.status === 'gone') { d.owner = 'ceo'; log(S, 'info', 'Nobody is working on ' + DKIND[d.kind] + ' any more. It is back with you.'); return; }
+        if (!working(p) || p.status === 'gone') { d.owner = E.meId(S); log(S, 'info', 'Nobody is working on ' + DKIND[d.kind] + ' any more. It is back with you.'); return; }
         diagAdd(S, d, (.1 + .04 * sk(p, 'ana') + .03 * sk(p, 'prb')) * (p.wk.load > 1.2 ? .6 : 1), p);
       }
     });
     ['revenue', 'tasks', 'people'].forEach(function (kind) {
       if (!isBad(S, kind) || S.diag.some(function (d) { return d.kind === kind && (!d.done || !d.checked); })) return;
-      S.diag.push({ id: 'd' + (++S.seq), kind: kind, since: S.week, prog: 0, owner: 'ceo', belief: null, shown: 0, clues: [], done: false });
+      S.diag.push({ id: 'd' + (++S.seq), kind: kind, since: S.week, prog: 0, owner: E.meId(S), belief: null, shown: 0, clues: [], done: false });
       if (S.stops && S.stops.indexOf('problem') < 0) S.stops.push('problem');
       log(S, 'bad', 'Something is wrong and you do not know what: ' + ({ revenue: 'the company has lost money three weeks running', tasks: 'more than one task in ten has failed two weeks running', people: 'morale is falling' }[kind]) + '. Your strategy and management time will work on it slowly. Dig in, or give it to someone.');
     });
@@ -343,7 +343,7 @@
     people(S).forEach(function (m) {
       var q = posOf(S, m); if (!q || !q.isMgr || !working(m) || m.status !== 'active') return;
       var team = E.reportsOf(S, q.id).map(function (id) { return holder(S, id); }).filter(working); if (!team.length) return;
-      var eff = E.mgrEff(S, m), direct = mgrOf(S, m).id === 'ceo', fav = has(m, 'politician') || has(m, 'ego'), msg = '';
+      var eff = E.mgrEff(S, m), direct = E.isMe(S, mgrOf(S, m)), fav = has(m, 'politician') || has(m, 'ego'), msg = '';
       if (rnd(S) < .2 + eff * .55 && !(m.wk.load > 1.3)) {
         var t = team.slice().sort(function (a, b) { return fav ? tie(S, m.id, b.id) - tie(S, m.id, a.id) : a.morale - b.morale; })[0];
         var r = rnd(S), kind = has(m, 'mentor') ? (r < .6 ? 'coach' : 'one') : has(m, 'private') ? (r < .6 ? 'coach' : 'recog') : r < .5 ? 'one' : r < .8 ? 'coach' : 'recog';

@@ -123,6 +123,7 @@
   try { local = JSON.parse(localStorage.getItem(LK) || 'null'); } catch (e) { local = null; }
   if (local && local.run === RUN.id && local.rev > (RUN.rev || 0) && local.state && local.state.v === 10) { S = local.state; SV.rev = local.rev; }
   else if (RUN.state) { try { S = JSON.parse(RUN.state); } catch (e) { S = null; } }
+  if (S && !S.over && E.migrate13) E.migrate13(S);   /* v0.13: an unfinished run from an earlier build gets the new hidden values; a finished run is left as it is */
   if (S) {
     enter(S); UI.dlg = !S.objective ? { type: 'objective' } : null;
     var A = S.assess; if (A && S.objective && !A.end) A.opens = (A.opens || 0) + 1;   /* a page closed and opened again is noted, as in v0.8 */

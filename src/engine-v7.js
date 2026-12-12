@@ -6,7 +6,7 @@
   var E = root.PO || require('./engine-core.js');
   var clamp = E.clamp, rnd = E.rnd, log = E.log, has = E.has, sk = E.sk, working = E.working, people = E.people, money = E.money;
   var posOf = E.posOf, mgrOf = E.mgrOf, deptMembers = E.deptMembers, addUnc = E.addUnc, locOf = E.locOf, holder = E.holder;
-  function ceo(S) { return S.people.ceo; }
+  function ceo(S) { return E.me(S); }
   function bump(p, k, v) { p[k] = clamp(p[k] + v, 0, 100); }
   function first(n) { return String(n).split(' ')[0]; }
 
@@ -34,7 +34,7 @@
   E.WAIT_OK = 3;           /* weeks of signed work a delivery team carries as a normal queue */
   E.WAIT_ALARM = 4;        /* the weekly report calls it a bottleneck above this, and only while it grows */
   E.pressureHrs = function (S, p) {
-    if (!p || p.id === 'ceo' || p.dept !== 'delivery' || !working(p)) return 0;
+    if (!p || E.isMe(S, p) || p.dept !== 'delivery' || !working(p)) return 0;
     var ww = E.waitWeeks ? E.waitWeeks(S) : 0; if (ww <= E.WAIT_OK) return 0;
     var q = posOf(S, p), h = Math.min(9, (ww - E.WAIT_OK) * 3);
     return q && q.isMgr ? h * .5 : h;
@@ -114,7 +114,7 @@
   function hrPlanner(S) { var best = 0; deptMembers(S, 'hr').forEach(function (p) { if (working(p) && p.status !== 'gone') best = Math.max(best, sk(p, 'pln')); }); return best; }
   E.contractWeek = function (S) {
     people(S).forEach(function (p) {
-      var c = p.contract; if (!c || p.status === 'gone' || p.id === 'ceo') return;
+      var c = p.contract; if (!c || p.status === 'gone' || E.isMe(S, p)) return;
       if (!c.reminded && !c.asked && S.week >= c.end - 4 && S.week < c.end) {
         c.asked = true; var L = hrPlanner(S);
         if (L >= 3 || (L === 2 && rnd(S) < .5)) { c.reminded = S.week; E.pushBacklog(S, { kind: 'support', what: 'contract', step: 'remind', pid: p.id, due: c.end }); log(S, 'people', 'HR reminds you: ' + p.name + '\'s contract ends in week ' + c.end + '.', { ic: 'contract', pid: p.id }); }
@@ -269,7 +269,7 @@
   function headFig(S, key, p) {
     var K = E.KNOW[key], tv = K.get(S), L = sk(p, K.skill), v = tv, q = L >= 3 ? 'clear' : 'rough';
     if (q === 'rough') v = tv * (1 + (rnd(S) - .5) * .24 * (rnd(S) < .25 ? 2.5 : 1));
-    if (has(p, 'krengjai') && p.trustCeo < 55 && K.bad) v = K.bad > 0 ? v * .75 : v * 1.12;
+    if (has(p, 'krengjai') && (E.jInterOf13 ? E.jInterOf13(p) : p.trustCeo) < 55 && K.bad) v = K.bad > 0 ? v * .75 : v * 1.12;
     return { v: v, q: q };
   }
   E.figText = function (key, k) {
@@ -300,7 +300,7 @@
       if (!p) { rows.push({ d: d, none: true }); log(S, 'insight', 'Management meeting: nobody reports for ' + u + '. No head is in the seat.', { ic: 'meeting', meet: d }); return; }
       var figs = [];
       Object.keys(E.KNOW).forEach(function (key) { if (E.KNOW[key].team !== d) return; var f = headFig(S, key, p); setKnown(S, key, f.v, f.q, 'meeting', p.id); figs.push(E.figText(key, S.known[key])); });
-      var fine = has(p, 'krengjai') && p.trustCeo < 55, talks = E.teamTalks(S, p), news = [];
+      var fine = has(p, 'krengjai') && (E.jInterOf13 ? E.jInterOf13(p) : p.trustCeo) < 55, talks = E.teamTalks(S, p), news = [];
       if (talks && !fine) {
         var ms = deptMembers(S, d).filter(function (m) { return m.id !== p.id && working(m) && m.status !== 'gone'; }), ch = .25 + .1 * Math.max(sk(p, 'int'), sk(p, 'com'));
         var hid = ms.filter(function (m) { return m.traits.some(function (t) { return m.seen.indexOf(t) < 0; }); });
@@ -340,7 +340,7 @@
   var DELEG = { req1on1: 1, pay: 1, conflict: 1, grievance: 1, probation: 1, retention: 1, case: 1, train: 1, fix: 1 };
   /* the head of the person's team (never the person themselves, never you) */
   E.ownerHead = function (S, pid) {
-    var p = S.people[pid]; if (!p || p.id === 'ceo' || !p.dept) return null;
+    var p = S.people[pid]; if (!p || E.isMe(S, p) || !p.dept) return null;
     var h = E.dirHead ? E.dirHead(S, p.dept) : null;
     return h && h.id !== p.id && working(h) && h.status === 'active' ? h : null;
   };
@@ -397,12 +397,12 @@
         if (!d && /^Clients are waiting too long/.test(e.x)) d = 'delivery';
         var h = d && E.dirHead ? E.dirHead(S, d) : null; if (!h || !working(h)) return;
         if (rnd(S) < E.escalateP(S, h)) { e.esc = h.id; rec.you++; return; }
-        var team = deptMembers(S, d).filter(function (m) { return working(m) && m.status === 'active' && m.id !== 'ceo'; }).sort(function (a, b) { return E.loadOf(S, a) - E.loadOf(S, b); }), who = team[0] || h;
+        var team = deptMembers(S, d).filter(function (m) { return working(m) && m.status === 'active' && !E.isMe(S, m); }).sort(function (a, b) { return E.loadOf(S, a) - E.loadOf(S, b); }), who = team[0] || h;
         if (E.fixAssign(S, e.n, who.id).ok) rec.heads++;
       });
       /* someone close to burnout: the head lightens their week before it reaches you */
       people(S).forEach(function (p) {
-        if (p.id === 'ceo' || !working(p) || p.stress <= 80 || p.burn7 === S.week) return;
+        if (E.isMe(S, p) || !working(p) || p.stress <= 80 || p.burn7 === S.week) return;
         var h = E.ownerHead(S, p.id); if (!h) return;
         p.burn7 = S.week;
         if (rnd(S) < E.escalateP(S, h)) { rec.you++; return; }

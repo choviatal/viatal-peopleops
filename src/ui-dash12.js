@@ -28,7 +28,7 @@
         (o.k ? '<i class="pin12">' + ico(IC.target, 14) + '</i>' : '') + '<b class="bv"' + (o.n || '') + '>' + o.val + '</b>' + (o.tag || '') + '<small>' + (o.sub || '&nbsp;') + '</small>' + bars(o.series) + '</div>';
     }
     function sm(o) { return '<div class="sx12' + (o.k ? ' foc' + (on(o.k) ? ' on' : '') : '') + (o.state ? ' st-' + o.state : '') + '"' + foc(o.k) + '><span>' + o.label + (o.extra || '') + '</span><b' + (o.n || '') + '>' + o.val + '</b>' + (o.sub ? '<small>' + o.sub + '</small>' : '') + '</div>'; }
-    function card(cls, icon, title, bigs, smalls) { return '<section class="card12 ' + cls + '"><header><span class="ci">' + ico(icon, 16) + '</span><h3>' + title + '</h3></header><div class="b4">' + bigs.join('') + '</div><div class="s4 n' + smalls.length + '">' + smalls.join('') + '</div></section>'; }
+    function card(cls, icon, title, bigs, smalls) { return '<section class="card12 ' + cls + '"><header><span class="ci">' + ico(icon, 16) + '</span><h3>' + title + '</h3></header><div class="b4">' + bigs.join('') + '</div><div class="g4t n' + smalls.length + '">' + smalls.join('') + '</div></section>'; }
 
     /* the objective: the one gold tile */
     var o = E.objective(S), obj;
@@ -88,7 +88,7 @@
     /* the market: outside your control, still a focus or a topic */
     var dem = E.demandNow(S), dPrev = H.length > 4 ? H[H.length - 5].demand : 1, unc = S.meters.uncertainty, shock = S.shocks.slice().sort(function (a, b) { return b.weeks - a.weeks; })[0], gap = 0, all = E.people(S);
     all.forEach(function (p) { gap += E.payGap(S, p); }); gap = all.length ? gap / all.length : 0;
-    var market = '<section class="card12 market"><header><span class="ci">' + ico(IC.globe, 16) + '</span><h3>Market</h3><small>Outside your control. You can still make it a focus, or a topic.</small></header><div class="s4 n4 wide">' +
+    var market = '<section class="card12 market"><header><span class="ci">' + ico(IC.globe, 16) + '</span><h3>Market</h3><small>Outside your control. You can still make it a focus, or a topic.</small></header><div class="g4t n4 wide">' +
       sm({ label: ico(IC.demand, 12) + ' Demand', val: pc(dem), sub: (dem - dPrev > 0.01 ? 'rising' : dem - dPrev < -0.01 ? 'falling' : 'steady') + (shock ? ' · ' + (shock.amt < 0 ? 'slowdown' : 'lift') + ', ' + shock.weeks + ' wk left' : ''), k: 'demand', state: dem < 0.92 ? 'warn' : '' }) +
       sm({ label: ico(IC.tag, 12) + ' Client prices', val: pc(S.idx.price), sub: 'against the start of the year', k: 'prices' }) +
       sm({ label: ico(IC.coins, 12) + ' Market pay', val: pc(S.idx.pay), sub: 'your people: ' + h.sgn(gap) + ' against it', k: 'marketpay', state: gap < -0.06 ? 'warn' : '' }) +
